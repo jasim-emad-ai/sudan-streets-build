@@ -133,32 +133,9 @@ public static class OSMBuilder
         groundMat.mainTextureScale = new Vector2(120f, 120f);
         groundMat.color = new Color(0.86f, 0.85f, 0.80f);
         groundMat.renderQueue = 1990;
-        var ground = CityBuilder.Box(g.transform, "OSMGround", origin + new Vector3(0f, -0.95f, 0f),
+        var ground = CityBuilder.Box(g.transform, "OSMGround", origin + new Vector3(0f, -2.55f, 0f),
             new Vector3(3200f, 1.2f, 3200f), groundMat);
         ground.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-
-        // inside the city the ground is paved, not bare earth: asphalt and pavement
-        // under the streets out to the ring road, with the earth kept for the edge of
-        // the map, where the city really does give way to open ground
-        var paveMat = new Material(MatLib.Asphalt);
-        var ptex = ProcTex.Asphalt(256, 5);
-        ptex.wrapMode = TextureWrapMode.Repeat;
-        ptex.filterMode = FilterMode.Bilinear;
-        paveMat.mainTexture = ptex;
-        paveMat.mainTextureScale = new Vector2(120f, 120f);
-        // Khartoum's asphalt is a pale, cracked grey, not black
-        paveMat.color = new Color(0.78f, 0.77f, 0.74f);
-        paveMat.SetFloat("_Glossiness", 0.08f);
-        paveMat.SetFloat("_Metallic", 0f);
-        paveMat.renderQueue = 1992;
-        // the paving covers the whole play area, the tower bank and both riversides, not
-        // a circle around the city centre: bare earth inside the map was the first thing
-        // Jasim rejected, and it must not come back around the landmark
-        // sits under the river surface (-0.30), so the water still reads as water where
-        // the paving passes beneath it
-        var pave = CityBuilder.Box(g.transform, "OSMPaving", origin + new Vector3(0f, -0.32f, 0f),
-                                   new Vector3(2950f, 0.1f, 2950f), paveMat);
-        pave.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
         BuildRoadMask();
         Roads(g.transform, origin);
@@ -1560,6 +1537,37 @@ public static class OSMBuilder
         wm.renderQueue = 1995;
         var waterGo = MeshObj(parent, "OSMWater", wv, wt, wu, wm, ShadowCastingMode.Off);
         if (waterGo != null) waterGo.AddComponent<WaterFlow>();
+
+        // the city floor: paving over every land cell, built from the same grid so it
+        // stops exactly at the water instead of covering the river
+        var pv = new List<Vector3>(); var pt = new List<int>(); var pu = new List<Vector2>();
+        for (int gz = 0; gz <= n; gz++)
+            for (int gx = 0; gx <= n; gx++)
+            {
+                float x = -half + gx * cell;
+                float z = -half + gz * cell;
+                pv.Add(new Vector3(x, -0.32f, z));
+                pu.Add(new Vector2(x * 0.02f, z * 0.02f));
+            }
+        for (int gz = 0; gz < n; gz++)
+            for (int gx = 0; gx < n; gx++)
+            {
+                if (waterMask[gz * n + gx] != 0) continue;
+                int v00 = gz * gside + gx;
+                int v10 = v00 + 1;
+                int v01 = v00 + gside;
+                int v11 = v01 + 1;
+                pt.Add(v00); pt.Add(v01); pt.Add(v10);
+                pt.Add(v10); pt.Add(v01); pt.Add(v11);
+            }
+        var pmat = new Material(MatLib.Asphalt);
+        var ptex2 = ProcTex.Asphalt(256, 5);
+        ptex2.wrapMode = TextureWrapMode.Repeat;
+        pmat.mainTexture = ptex2;
+        pmat.color = new Color(0.78f, 0.77f, 0.74f);
+        pmat.SetFloat("_Glossiness", 0.08f);
+        pmat.renderQueue = 1992;
+        MeshObj(parent, "OSMPaving", pv, pt, pu, pmat, ShadowCastingMode.Off);
 
         var gm = new Material(MatLib.Greenery);
         gm.color = new Color(0.30f, 0.42f, 0.24f);
