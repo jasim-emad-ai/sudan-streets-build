@@ -80,7 +80,15 @@ public class NavSetup : MonoBehaviour
         mapCam.orthographic = true;
         mapCam.clearFlags = CameraClearFlags.SolidColor;
         mapCam.backgroundColor = new Color(0.10f, 0.10f, 0.11f, 1f);
-        mapCam.cullingMask = LayerMask.GetMask("MapRoads");
+        int mapMask = LayerMask.GetMask("MapRoads");
+        if (mapMask == 0)
+        {
+            // the layer is missing from TagManager: fall back to the layer the road mesh
+            // is actually on, so the map is never a blank square
+            mapMask = 1 << layer;
+            Debug.LogWarning("NAV MapRoads layer missing from TagManager, using layer " + layer);
+        }
+        mapCam.cullingMask = mapMask;
         mapCam.depth = -50f;
         mapCam.allowHDR = false;
         mapCam.allowMSAA = false;
@@ -118,7 +126,15 @@ public class NavSetup : MonoBehaviour
         route.target = navTarget;
         route.turnArrow = arrowGo.transform;
 
-        roadRoot.SetActive(true);                  // Awake/Start run now, with every field set
+        network.buildOnAwake = false;              // built below, once, in order
+        roadRoot.SetActive(true);                  // Awake runs now, with every field set
+        // built in order and by hand: the pathfinder needs the graph, the map needs the
+        // mesh, and the route needs both
+        network.BuildGraph();
+        baker.BuildMesh();
+        route.RecalculateRoute();
+        Debug.Log("NAV graph nodes=" + network.NodeCount + " roads=" + (network.roads != null ? network.roads.Length : 0)
+                  + " mapLayer=" + LayerMask.GetMask("MapRoads"));
 
         BuildUI();
     }
@@ -257,6 +273,16 @@ public class NavSetup : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         canvasGo.AddComponent<GraphicRaycaster>();
         canvasRect = canvasGo.GetComponent<RectTransform>();
+
+        // a Canvas built from code has no EventSystem, and without one no touch ever
+        // reaches a button: the map would open for nobody
+        if (Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+        {
+            var esGo = new GameObject("EventSystem");
+            esGo.transform.SetParent(transform, false);
+            esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+        }
 
         disc = DiscSprite(128, out circleSprite);
         dot = DiscSprite(32, out _);

@@ -38,7 +38,7 @@ public class FullMapController : MonoBehaviour
 
     private void Start()
     {
-        if (mapRig != null)
+        if (mapRig != null && fullMapImage != null)
             fullMapImage.texture = mapRig.mapTexture;
 
         if (fullMapPanel != null)
@@ -77,8 +77,14 @@ public class FullMapController : MonoBehaviour
 
     public void Open()
     {
-        if (mapRig == null)
+        if (mapRig == null || fullMapPanel == null)
+        {
+            Debug.LogWarning(
+                "FullMapController: MapRig or FullMapPanel is missing.",
+                this
+            );
             return;
+        }
 
         isOpen = true;
 
@@ -125,6 +131,9 @@ public class FullMapController : MonoBehaviour
 
     private void HandleMouse()
     {
+        if (mapRig == null)
+            return;
+
         if (Input.GetAxis("Mouse ScrollWheel") != 0f)
         {
             float wheel = Input.GetAxis("Mouse ScrollWheel");
@@ -134,10 +143,11 @@ public class FullMapController : MonoBehaviour
 
         if (Input.GetMouseButtonDown(0))
         {
-            if (RectTransformUtility.RectangleContainsScreenPoint(
-                mapArea,
-                Input.mousePosition,
-                null))
+            if (mapArea != null &&
+                RectTransformUtility.RectangleContainsScreenPoint(
+                    mapArea,
+                    Input.mousePosition,
+                    null))
             {
                 previousMousePosition = Input.mousePosition;
                 mouseDragging = true;
@@ -160,6 +170,9 @@ public class FullMapController : MonoBehaviour
 
     private void HandleTouch()
     {
+        if (mapRig == null || mapArea == null)
+            return;
+
         if (Input.touchCount == 2)
         {
             Touch a = Input.GetTouch(0);
@@ -175,9 +188,7 @@ public class FullMapController : MonoBehaviour
                 float difference =
                     currentDistance - previousPinchDistance;
 
-                mapRig.Zoom(
-                    difference * pinchZoomSpeed
-                );
+                mapRig.Zoom(difference * pinchZoomSpeed);
             }
 
             previousPinchDistance = currentDistance;
@@ -200,9 +211,7 @@ public class FullMapController : MonoBehaviour
             return;
 
         if (touch.phase == TouchPhase.Moved)
-        {
             mapRig.Pan(touch.deltaPosition);
-        }
     }
 
     private void UpdateMapIcons()

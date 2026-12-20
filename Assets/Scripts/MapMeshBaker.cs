@@ -31,13 +31,29 @@ public class MapMeshBaker : MonoBehaviour
     public void BuildMesh()
     {
         if (network == null)
+        {
+            Debug.LogError(
+                "MapMeshBaker: RoadNetwork reference is missing.",
+                this
+            );
             return;
+        }
+
+        RoadPolyline[] roads = network.roads;
+
+        if (roads == null || roads.Length == 0)
+        {
+            Debug.LogWarning(
+                "MapMeshBaker: RoadNetwork has no road data.",
+                this
+            );
+            ClearMesh();
+            return;
+        }
 
         vertices.Clear();
         triangles.Clear();
         uv.Clear();
-
-        RoadPolyline[] roads = network.roads;
 
         for (int r = 0; r < roads.Length; r++)
         {
@@ -83,10 +99,10 @@ public class MapMeshBaker : MonoBehaviour
                 vertices.Add(v2);
                 vertices.Add(v3);
 
-                uv.Add(new Vector2(0, 0));
-                uv.Add(new Vector2(1, 0));
-                uv.Add(new Vector2(0, 1));
-                uv.Add(new Vector2(1, 1));
+                uv.Add(new Vector2(0f, 0f));
+                uv.Add(new Vector2(1f, 0f));
+                uv.Add(new Vector2(0f, 1f));
+                uv.Add(new Vector2(1f, 1f));
 
                 triangles.Add(index);
                 triangles.Add(index + 2);
@@ -96,6 +112,12 @@ public class MapMeshBaker : MonoBehaviour
                 triangles.Add(index + 3);
                 triangles.Add(index + 1);
             }
+        }
+
+        if (vertices.Count == 0 || triangles.Count == 0)
+        {
+            ClearMesh();
+            return;
         }
 
         if (roadMesh != null)
@@ -117,20 +139,41 @@ public class MapMeshBaker : MonoBehaviour
         roadMesh.SetVertices(vertices);
         roadMesh.SetTriangles(triangles, 0);
         roadMesh.SetUVs(0, uv);
-
+        roadMesh.RecalculateNormals();
         roadMesh.RecalculateBounds();
 
         MeshFilter filter = GetComponent<MeshFilter>();
         filter.sharedMesh = roadMesh;
 
-        MeshRenderer renderer = GetComponent<MeshRenderer>();
-        renderer.shadowCastingMode = ShadowCastingMode.Off;
-        renderer.receiveShadows = false;
+        MeshRenderer meshRenderer = GetComponent<MeshRenderer>();
+        meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        meshRenderer.receiveShadows = false;
+    }
+
+    private void ClearMesh()
+    {
+        MeshFilter filter = GetComponent<MeshFilter>();
+
+        if (filter != null)
+            filter.sharedMesh = null;
+
+        if (roadMesh != null)
+        {
+            if (Application.isPlaying)
+                Destroy(roadMesh);
+            else
+                DestroyImmediate(roadMesh);
+
+            roadMesh = null;
+        }
     }
 
     private void OnDestroy()
     {
         if (roadMesh != null)
+        {
             Destroy(roadMesh);
+            roadMesh = null;
+        }
     }
 }
