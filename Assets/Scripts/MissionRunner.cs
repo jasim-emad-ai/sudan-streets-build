@@ -69,7 +69,7 @@ public class MissionRunner : MonoBehaviour
         if (Application.absoluteURL != null && Application.absoluteURL.Contains("turn=1"))
         {
             float bearing = Mathf.Atan2(car.transform.forward.x, car.transform.forward.z) * Mathf.Rad2Deg + 90f;
-            Respawn(first, false, Parcel, bearing);
+            Respawn(first, false, Parcel, bearing, 22f);
             Debug.Log("MISSION test turn job bearing=" + Mathf.RoundToInt(bearing));
         }
         else
@@ -128,7 +128,7 @@ public class MissionRunner : MonoBehaviour
         return matTimed;
     }
 
-    void Respawn(Mission m, bool forceLong, int typeHint = -1, float bearingHint = -999f)
+    void Respawn(Mission m, bool forceLong, int typeHint = -1, float bearingHint = -999f, float minBand = 60f)
     {
         if (car == null) return;
         Vector3 from = car.transform.position;
@@ -142,7 +142,7 @@ public class MissionRunner : MonoBehaviour
         float[] reach = { 320f, 900f, 2400f };
         for (int band = 0; band < reach.Length && !ok; band++)
             for (int t = 0; t < 6 && !ok; t++)
-                ok = OSMBuilder.TryRoadPoint(from, 60f, reach[band], ref pickup, rng, bearingHint);
+                ok = OSMBuilder.TryRoadPoint(from, minBand, reach[band], ref pickup, rng, bearingHint);
 
         m.isLong = forceLong || (rng.NextDouble() < 0.25);
         float minDrop = m.isLong ? 520f : 180f;
