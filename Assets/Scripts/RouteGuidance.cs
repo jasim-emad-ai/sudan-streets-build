@@ -107,7 +107,11 @@ public class RouteGuidance : MonoBehaviour
             return;
         }
 
-        routeCount = path.Count;
+        // The path starts at the graph node nearest the car, not at the car, so the
+        // first leg of the route used to begin at the junction and the turn the driver
+        // had to make was never part of the route at all. Put the car's own position in
+        // front, so the line starts under the car and the first corner is real.
+        routeCount = path.Count + 1;
 
         if (routePoints == null ||
             routePoints.Length < routeCount)
@@ -115,12 +119,16 @@ public class RouteGuidance : MonoBehaviour
             routePoints = new Vector3[routeCount];
         }
 
-        for (int i = 0; i < routeCount; i++)
+        Vector3 start = player.position;
+        start.y += routeHeight;
+        routePoints[0] = start;
+
+        for (int i = 0; i < path.Count; i++)
         {
             Vector3 point = path[i];
             point.y += routeHeight;
 
-            routePoints[i] = point;
+            routePoints[i + 1] = point;
         }
 
         routeLine.positionCount = routeCount;
@@ -150,20 +158,19 @@ public class RouteGuidance : MonoBehaviour
         // because it only compares two route points with each other.
         if (player != null && routeCount >= 2)
         {
-            // the turn is at the first route point: that is the junction the car stands
-            // at, and the route leaves the car's heading there
-            Vector3 firstLeg = routePoints[0] - player.position;
+            // routePoints[0] is the car itself, so the first real corner is routePoints[1]
+            Vector3 firstLeg = routePoints[1] - routePoints[0];
             firstLeg.y = 0f;
             Vector3 heading = player.forward;
             heading.y = 0f;
             if (firstLeg.sqrMagnitude > 1f && heading.sqrMagnitude > 0.01f)
             {
                 float approach = Vector3.SignedAngle(heading.normalized, firstLeg.normalized, Vector3.up);
-                float dist0 = Vector3.Distance(player.position, routePoints[0]);
+                float dist0 = Vector3.Distance(player.position, routePoints[1]);
                 if (Mathf.Abs(approach) >= turnAngleThreshold && dist0 <= turnDetectionDistance)
                 {
-                    activeTurnIndex = 0;
-                    activeTurnPosition = routePoints[0];
+                    activeTurnIndex = 1;
+                    activeTurnPosition = routePoints[1];
                     if (turnArrow != null) turnArrow.gameObject.SetActive(true);
                     return;
                 }
