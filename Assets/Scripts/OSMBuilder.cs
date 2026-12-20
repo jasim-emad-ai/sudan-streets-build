@@ -1966,13 +1966,13 @@ public static class OSMBuilder
                     placed++;
                     continue;
                 }
-                int clump = 2 + rnd.Next(0, 3);
+                int clump = 2 + rnd.Next(0, 2);
                 for (int c = 0; c < clump && placed < budget; c++)
                 {
                     var model = KitModel(trees[placed % trees.Length]);
                     if (model == null) break;
-                    Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 16f, 0f,
-                                            lz + origin.z + (float)(rnd.NextDouble() - 0.5) * 16f);
+                    Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 10f, 0f,
+                                            lz + origin.z + (float)(rnd.NextDouble() - 0.5) * 10f);
                     if (IsWaterWorld(w)) continue;
                     var go = Object.Instantiate(model, w, Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f), parent);
                     go.name = "bank-tree-" + placed;
@@ -1987,7 +1987,7 @@ public static class OSMBuilder
                     var bb = KitBounds(go);
                     if (bb.size.y > 0.01f)
                     {
-                        float kk = (5f + (float)rnd.NextDouble() * 8f) / bb.size.y;
+                        float kk = (4f + (float)rnd.NextDouble() * 3.5f) / bb.size.y;
                         go.transform.localScale = new Vector3(kk, kk * (0.85f + (float)rnd.NextDouble() * 0.4f), kk);
                         bb = KitBounds(go);
                         go.transform.position += new Vector3(0f, -bb.min.y, 0f);
