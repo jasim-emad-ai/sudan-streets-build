@@ -1412,7 +1412,7 @@ public static class OSMBuilder
     static void Markings(Transform parent, Vector3 origin)
     {
         var v = new List<Vector3>(); var t = new List<int>(); var uv = new List<Vector2>();
-        float r2 = 240f * 240f;
+        float r2 = 900f * 900f;
         int dashes = 0;
         for (int i = 0; i < roads.Count; i++)
         {
@@ -1768,7 +1768,7 @@ public static class OSMBuilder
     {
         var mat = KitMaterial();
         int placed = 0;
-        int budget = Mathf.Max(60, PerfProfile.Current.maxProps);
+        int budget = Mathf.Max(240, PerfProfile.Current.maxProps * 3);
         string[] cars = { "Models/sedan", "Models/van", "Models/taxi", "Models/suv" };
         string[] trees = { "City/tree-large", "City/tree-small" };
 
@@ -1777,10 +1777,8 @@ public static class OSMBuilder
             var r = roads[i];
             if (r.width < 7) continue;
             float hw = DrawWidth(r) * 0.5f;
-            bool near = false;
-            for (int k = 0; k < r.pts.Length && !near; k++)
-                if ((r.pts[k] - kitCentre).sqrMagnitude < 260f * 260f) near = true;
-            if (!near) continue;
+            // the fill runs over the whole play area now, not a ring around the old
+            // spawn: the tower bank and the far streets were bare before this
 
             int side = 1;
             int step = 0;
@@ -1840,6 +1838,22 @@ public static class OSMBuilder
                             }
                         }
                         placed += 2;
+                    }
+                    else if (step % 2 == 1)
+                    {
+                        // a shopfront on the pavement: a dark glass band at ground level,
+                        // a fabric awning over it and a board above, so the buildings have
+                        // something to walk into instead of a blank wall
+                        Vector3 face = new Vector3(p.x + origin.x - d.x * 0f, 0f, p.y + origin.z);
+                        Vector3 inward = new Vector3(n.x * side, 0f, n.y * side);
+                        var rot = Quaternion.Euler(0f, yaw, 0f);
+                        CityBuilder.Box(parent, "ShopGlass", face + inward * 1.6f + Vector3.up * 1.6f,
+                                        new Vector3(2.6f, 2.8f, 0.18f), MatLib.Dark, rot);
+                        CityBuilder.Box(parent, "Awning", face + inward * 1.1f + Vector3.up * 3.35f,
+                                        new Vector3(3.1f, 0.1f, 1.5f), AwningMat(step), rot);
+                        CityBuilder.Box(parent, "ShopBoard", face + inward * 1.75f + Vector3.up * 4.15f,
+                                        new Vector3(2.4f, 0.8f, 0.14f), MatLib.Sign(step), rot);
+                        placed += 3;
                     }
                     else
                     {

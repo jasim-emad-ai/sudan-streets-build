@@ -121,6 +121,33 @@ public class GameBootstrap : MonoBehaviour
             Debug.Log("SPAWN nile test at " + Mathf.RoundToInt(spawnPos.x) + "," + Mathf.RoundToInt(spawnPos.z)
                       + " tower " + Mathf.RoundToInt(tw.x) + "," + Mathf.RoundToInt(tw.z));
         }
+        // ?spot=bank: stand on the far bank across the water and look back at the tower
+        if (Application.absoluteURL != null && Application.absoluteURL.Contains("spot=bank"))
+        {
+            Vector3 tw = OSMBuilder.TowerWorld;
+            Vector3 dir = Vector3.forward;
+            float nearD = 0f;
+            for (int a = 0; a < 24; a++)
+            {
+                Vector3 d2 = new Vector3(Mathf.Cos(a * Mathf.PI / 12f), 0f, Mathf.Sin(a * Mathf.PI / 12f));
+                for (float d = 15f; d < 600f; d += 10f)
+                    if (OSMBuilder.IsWaterWorld(tw + d2 * d))
+                    {
+                        if (nearD == 0f || d < nearD) { nearD = d; dir = d2; }
+                        break;
+                    }
+            }
+            float across = nearD + 30f;
+            for (; across < 1200f; across += 10f)
+                if (!OSMBuilder.IsWaterWorld(tw + dir * across)) break;
+            Vector3 pos = tw + dir * (across + 14f);
+            spawnPos = new Vector3(pos.x, 0.3f, pos.z);
+            Vector3 look = tw - spawnPos; look.y = 0f;
+            spawnRot = Quaternion.LookRotation(look.normalized, Vector3.up);
+            Debug.Log("SPAWN bank at " + Mathf.RoundToInt(spawnPos.x) + "," + Mathf.RoundToInt(spawnPos.z)
+                      + " water at " + Mathf.RoundToInt(nearD) + " across " + Mathf.RoundToInt(across)
+                      + " tower " + Mathf.RoundToInt(tw.x) + "," + Mathf.RoundToInt(tw.z));
+        }
         OSMBuilder.DebugAt(spawnPos);
         OSMBuilder.Diag = "roads " + OSMBuilder.DiagRoads + " bld " + OSMBuilder.DiagBuildings +
                           " kit " + OSMBuilder.DiagKitPlaced + "/" + OSMBuilder.DiagKitMerged +

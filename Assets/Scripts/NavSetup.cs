@@ -116,7 +116,9 @@ public class NavSetup : MonoBehaviour
         var routeGo = new GameObject("RouteSystem");
         routeGo.transform.SetParent(roadRoot.transform, false);
         var line = routeGo.AddComponent<LineRenderer>();
-        line.sharedMaterial = Unlit(new Color(0.15f, 0.85f, 1f), true);
+        // a calm translucent blue, the way a sat-nav ribbon looks in GTA: it shows
+        // the road without glowing over the scene
+        line.sharedMaterial = Unlit(new Color(0.16f, 0.34f, 0.78f, 0.55f), true);
         line.useWorldSpace = true;
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.receiveShadows = false;
@@ -136,7 +138,7 @@ public class NavSetup : MonoBehaviour
         var underGo = new GameObject("RouteEdge");
         underGo.transform.SetParent(routeGo.transform, false);
         var edge = underGo.AddComponent<LineRenderer>();
-        edge.sharedMaterial = Unlit(new Color(0.75f, 0.98f, 1f), false);
+        edge.sharedMaterial = Unlit(new Color(0.42f, 0.62f, 0.95f, 0.85f), false);
         edge.useWorldSpace = true;
         edge.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         edge.receiveShadows = false;
