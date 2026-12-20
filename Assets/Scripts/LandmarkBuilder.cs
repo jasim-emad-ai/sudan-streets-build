@@ -93,14 +93,14 @@ public static class LandmarkBuilder
         for (int i = 0; i <= rows; i++)
         {
             int b = Mathf.Min(i / Sub, bands - 1);
-            float t = Mathf.Lerp(bounds[b], bounds[b + 1], (i - b * Sub) / (float)Sub);
-            float y = FatehPodium + t * FatehH;
-            float r = FatehProfile(t) * FatehR;
+            float ty = Mathf.Lerp(bounds[b], bounds[b + 1], (i - b * Sub) / (float)Sub);
+            float y = FatehPodium + ty * FatehH;
+            float r = FatehProfile(ty) * FatehR;
             for (int k = 0; k <= FatehSeg; k++)
             {
                 float a = k * Mathf.PI * 2f / FatehSeg;
                 v.Add(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r * FatehZS));
-                uvs.Add(new Vector2(k / (float)FatehSeg, t));
+                uvs.Add(new Vector2(k / (float)FatehSeg, ty));
             }
         }
         var creamT = new System.Collections.Generic.List<int>();
