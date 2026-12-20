@@ -150,8 +150,12 @@ public class GameBootstrap : MonoBehaviour
                 Vector3 cand = tw + side * 250f;
                 if (OSMBuilder.IsWaterWorld(cand)) continue;
                 bool waterNear = false;
-                for (float d = 10f; d < 90f && !waterNear; d += 10f)
-                    if (OSMBuilder.IsWaterWorld(cand + dir * d)) waterNear = true;
+                for (int a2 = 0; a2 < 24 && !waterNear; a2++)
+                {
+                    Vector3 d2 = new Vector3(Mathf.Cos(a2 * Mathf.PI / 12f), 0f, Mathf.Sin(a2 * Mathf.PI / 12f));
+                    for (float d = 10f; d < 150f; d += 10f)
+                        if (OSMBuilder.IsWaterWorld(cand + d2 * d)) { waterNear = true; break; }
+                }
                 if (!waterNear) continue;
                 pos = cand;
                 break;

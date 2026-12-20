@@ -1822,7 +1822,7 @@ public static class OSMBuilder
         var mat = KitMaterial();
         string[] trees = { "City/tree-large", "City/tree-small" };
         int placed = 0;
-        int budget = 320;
+        int budget = 600;
         var rnd = new System.Random(4211);
         for (int gz = 1; gz < waterN - 1 && placed < budget; gz++)
             for (int gx = 1; gx < waterN - 1 && placed < budget; gx++)
@@ -1834,7 +1834,7 @@ public static class OSMBuilder
                 float lx = gx * waterCell - waterHalf + waterCell * 0.5f;
                 float lz = gz * waterCell - waterHalf + waterCell * 0.5f;
                 if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 900f * 900f) continue;
-                if (rnd.Next(0, 100) > 55) continue;
+                if (rnd.Next(0, 100) > 22) continue;
                 var model = KitModel(trees[placed % trees.Length]);
                 if (model == null) continue;
                 Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 9f, 0f,
