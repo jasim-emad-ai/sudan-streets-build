@@ -146,6 +146,10 @@ public static class OSMBuilder
         ptex.filterMode = FilterMode.Bilinear;
         paveMat.mainTexture = ptex;
         paveMat.mainTextureScale = new Vector2(120f, 120f);
+        // Khartoum's asphalt is a pale, cracked grey, not black
+        paveMat.color = new Color(0.78f, 0.77f, 0.74f);
+        paveMat.SetFloat("_Glossiness", 0.08f);
+        paveMat.SetFloat("_Metallic", 0f);
         paveMat.renderQueue = 1992;
         // the paving covers the whole play area, the tower bank and both riversides, not
         // a circle around the city centre: bare earth inside the map was the first thing
@@ -1412,6 +1416,21 @@ public static class OSMBuilder
         return IsWaterLocal(w.x - originW.x, w.z - originW.z);
     }
 
+    static bool RoadNearLocal(float x, float z, float r)
+    {
+        float r2 = r * r;
+        for (int i = 0; i < roads.Count; i++)
+        {
+            var rp = roads[i].pts;
+            for (int k = 0; k < rp.Length; k++)
+            {
+                float dx = rp[k].x - x, dz = rp[k].y - z;
+                if (dx * dx + dz * dz < r2) return true;
+            }
+        }
+        return false;
+    }
+
     static void Water(Transform parent, Vector3 origin)
     {
         var ta = Resources.Load<TextAsset>("water");
@@ -1445,6 +1464,11 @@ public static class OSMBuilder
                 float x0 = -half + start * cell;
                 float x1 = x0 + len * cell;
                 for (int wx = start; wx < start + len && wx < n; wx++) waterMask[row * n + wx] = 1;
+
+                // a road that crosses the river is a bridge: leave the water out under
+                // it, so the street runs over the Nile instead of the Nile through it
+                bool underRoad = RoadNearLocal((x0 + x1) * 0.5f, z0 + cell * 0.5f, 16f);
+                if (underRoad) continue;
 
                 // the water itself, one quad per run of cells in the row
                 int i0 = wv.Count;
