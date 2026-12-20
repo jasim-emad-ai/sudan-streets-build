@@ -227,14 +227,26 @@ public class NavSetup : MonoBehaviour
         return m;
     }
 
+    // A tinted, self-lit material built from one the game already ships. Shader.Find
+    // fails in a build when the shader is not referenced by any material (Unity strips
+    // it), and new Material(null) throws: the whole navigation layer died on that once.
     static Material Unlit(Color c, bool transparent)
     {
-        // this project is built-in pipeline, not URP: Unlit/Color is the equivalent
-        // of the URP Unlit material the navigation code was written against
-        var sh = Shader.Find(transparent ? "Unlit/Transparent" : "Unlit/Color");
-        if (sh == null) sh = Shader.Find("Unlit/Color");
-        var m = new Material(sh);
+        var m = new Material(MatLib.White);
         m.color = c;
+        m.SetFloat("_Glossiness", 0f);
+        m.SetFloat("_Metallic", 0f);
+        m.EnableKeyword("_EMISSION");
+        m.SetColor("_EmissionColor", c * 0.6f);
+        if (transparent)
+        {
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.EnableKeyword("_ALPHABLEND_ON");
+            m.renderQueue = 3000;
+        }
         return m;
     }
 
