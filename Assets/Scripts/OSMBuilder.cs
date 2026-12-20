@@ -1465,11 +1465,6 @@ public static class OSMBuilder
                 float x1 = x0 + len * cell;
                 for (int wx = start; wx < start + len && wx < n; wx++) waterMask[row * n + wx] = 1;
 
-                // a road that crosses the river is a bridge: leave the water out under
-                // it, so the street runs over the Nile instead of the Nile through it
-                bool underRoad = RoadNearLocal((x0 + x1) * 0.5f, z0 + cell * 0.5f, 16f);
-                if (underRoad) continue;
-
                 // the water itself, one quad per run of cells in the row
                 int i0 = wv.Count;
                 wv.Add(new Vector3(x0, -0.20f, z0));
