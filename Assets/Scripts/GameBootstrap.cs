@@ -171,6 +171,7 @@ public class GameBootstrap : MonoBehaviour
                 Debug.Log("SPAWN bank riverside at " + Mathf.RoundToInt(pos.x) + "," + Mathf.RoundToInt(pos.z)
                           + " dist " + Mathf.RoundToInt((pos - tw).magnitude));
             }
+            spawnPos = new Vector3(pos.x, 0.3f, pos.z);
             Vector3 look = tw - spawnPos; look.y = 0f;
             spawnRot = Quaternion.LookRotation(look.normalized, Vector3.up);
             Debug.Log("SPAWN bank at " + Mathf.RoundToInt(spawnPos.x) + "," + Mathf.RoundToInt(spawnPos.z)
