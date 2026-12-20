@@ -978,6 +978,24 @@ public static class OSMBuilder
                 if (i % mats.Length != bkt) continue;
                 var b = blds[i];
                 var p = b.pts;
+
+                // a warehouse-sized slab on the river bank reads as a wall, not a
+                // riverside. Test the footprint before anything is drawn.
+                {
+                    var mid = Vector2.zero;
+                    for (int k = 0; k < p.Length; k++) mid += p[k];
+                    mid /= Mathf.Max(1, p.Length);
+                    float span = 0f;
+                    for (int k = 0; k < p.Length; k++)
+                        span = Mathf.Max(span, (p[(k + 1) % p.Length] - p[k]).magnitude);
+                    if (span > 40f)
+                    {
+                        bool shore = IsWaterLocal(mid.x + 30f, mid.y) || IsWaterLocal(mid.x - 30f, mid.y)
+                                  || IsWaterLocal(mid.x, mid.y + 30f) || IsWaterLocal(mid.x, mid.y - 30f)
+                                  || IsWaterLocal(mid.x, mid.y);
+                        if (shore) continue;
+                    }
+                }
                 float area = 0f;
                 for (int k = 0; k < p.Length; k++)
                 {
@@ -1010,18 +1028,6 @@ public static class OSMBuilder
 
                 if (kitUsed && (centre - kitCentre).sqrMagnitude < KitRadius * KitRadius) continue;
 
-                // a warehouse-sized slab on the river bank reads as a wall, not a
-                // riverside: skip the biggest footprints that sit on the water
-                float span = 0f;
-                for (int k = 0; k < p.Length; k++)
-                    span = Mathf.Max(span, (p[(k + 1) % p.Length] - p[k]).magnitude);
-                if (span > 40f)
-                {
-                    bool shore = IsWaterLocal(centre.x + 25f, centre.y) || IsWaterLocal(centre.x - 25f, centre.y)
-                              || IsWaterLocal(centre.x, centre.y + 25f) || IsWaterLocal(centre.x, centre.y - 25f)
-                              || IsWaterLocal(centre.x, centre.y);
-                    if (shore) continue;
-                }
 
                 int cv = verts.Count;
                 verts.Add(new Vector3(centre.x, h, centre.y));
@@ -1457,6 +1463,19 @@ public static class OSMBuilder
         var wv = new List<Vector3>(); var wt = new List<int>(); var wu = new List<Vector2>();
         var bv = new List<Vector3>(); var bt = new List<int>(); var bu = new List<Vector2>();
         var sv = new List<Vector3>(); var st2 = new List<int>(); var su = new List<Vector2>();
+
+        // The water is one mesh on a shared vertex grid: every cell reuses its
+        // neighbours' corners, so there are no internal edges and no seams. Built row by
+        // row before, it read as stripes every 16 m.
+        int gside = n + 1;
+        for (int gz = 0; gz <= n; gz++)
+            for (int gx = 0; gx <= n; gx++)
+            {
+                float x = -half + gx * cell;
+                float z = -half + gz * cell;
+                wv.Add(new Vector3(x, -0.20f, z));
+                wu.Add(new Vector2(x * 0.055f, z * 0.055f));
+            }
         int runs = 0;
         var lines = ta.text.Split('\n');
         for (int li = 0; li < lines.Length; li++)
@@ -1468,68 +1487,21 @@ public static class OSMBuilder
             int row;
             if (!int.TryParse(parts[0], out row)) continue;
             if (row < 0 || row >= n) continue;
-            float z0 = -half + row * cell;
             for (int k = 1; k < parts.Length; k++)
             {
                 var ab = parts[k].Split(':');
                 if (ab.Length != 2) continue;
-                int start, len;
-                if (!int.TryParse(ab[0], out start) || !int.TryParse(ab[1], out len)) continue;
-                float x0 = -half + start * cell;
-                float x1 = x0 + len * cell;
-                for (int wx = start; wx < start + len && wx < n; wx++) waterMask[row * n + wx] = 1;
-
-                // the water itself, one quad per run of cells in the row
-                int i0 = wv.Count;
-                wv.Add(new Vector3(x0, -0.20f, z0));
-                wv.Add(new Vector3(x1, -0.20f, z0));
-                wv.Add(new Vector3(x1, -0.20f, z0 + cell));
-                wv.Add(new Vector3(x0, -0.20f, z0 + cell));
-                // world-space UVs, so the ripple texture runs on across every quad and
-                // the water has no visible tile seams
-                float uA = x0 * 0.055f, uB = x1 * 0.055f, vA = z0 * 0.055f, vB = (z0 + cell) * 0.055f;
-                wu.Add(new Vector2(uA, vA)); wu.Add(new Vector2(uB, vA));
-                wu.Add(new Vector2(uB, vB)); wu.Add(new Vector2(uA, vB));
-                wt.Add(i0); wt.Add(i0 + 2); wt.Add(i0 + 1);
-                wt.Add(i0); wt.Add(i0 + 3); wt.Add(i0 + 2);
-
-                // a band of riverside greenery along both banks: the Nile through
-                // Khartoum is lined with trees, not bare earth
-                for (int side = 0; side < 2; side++)
+                int st0, len;
+                if (!int.TryParse(ab[0], out st0) || !int.TryParse(ab[1], out len)) continue;
+                for (int wx = st0; wx < st0 + len && wx < n; wx++)
                 {
-                    float za = side == 0 ? z0 - 7f : z0 + cell;
-                    int j0 = bv.Count;
-                    bv.Add(new Vector3(x0, -0.24f, za));
-                    bv.Add(new Vector3(x1, -0.24f, za));
-                    bv.Add(new Vector3(x1, -0.24f, za + 7f));
-                    bv.Add(new Vector3(x0, -0.24f, za + 7f));
-                    bu.Add(new Vector2(0f, 0f)); bu.Add(new Vector2(len * 0.25f, 0f));
-                    bu.Add(new Vector2(len * 0.25f, 0.25f)); bu.Add(new Vector2(0f, 0.25f));
-                    bt.Add(j0); bt.Add(j0 + 2); bt.Add(j0 + 1);
-                    bt.Add(j0); bt.Add(j0 + 3); bt.Add(j0 + 2);
-                }
-                // a thin sand and gravel strip where the water meets the land, so the
-                // river has an edge instead of a cut line against the paving
-                for (int side = 0; side < 2; side++)
-                {
-                    // only where that edge is actually land: drawing it on every row put
-                    // sand stripes through the middle of the river
-                    int nr = side == 0 ? row - 1 : row + 1;
-                    if (nr < 0 || nr >= n) continue;
-                    bool landEdge = true;
-                    for (int wx = start; wx < start + len && wx < n; wx++)
-                        if (waterMask[nr * n + wx] != 0) { landEdge = false; break; }
-                    if (!landEdge) continue;
-                    float za = side == 0 ? z0 - 2.2f : z0 + cell;
-                    int q0 = sv.Count;
-                    sv.Add(new Vector3(x0, -0.18f, za));
-                    sv.Add(new Vector3(x1, -0.18f, za));
-                    sv.Add(new Vector3(x1, -0.18f, za + 2.2f));
-                    sv.Add(new Vector3(x0, -0.18f, za + 2.2f));
-                    su.Add(new Vector2(0f, 0f)); su.Add(new Vector2(len * 0.2f, 0f));
-                    su.Add(new Vector2(len * 0.2f, 0.2f)); su.Add(new Vector2(0f, 0.2f));
-                    st2.Add(q0); st2.Add(q0 + 2); st2.Add(q0 + 1);
-                    st2.Add(q0); st2.Add(q0 + 3); st2.Add(q0 + 2);
+                    waterMask[row * n + wx] = 1;
+                    int v00 = row * gside + wx;
+                    int v10 = v00 + 1;
+                    int v01 = v00 + gside;
+                    int v11 = v01 + 1;
+                    wt.Add(v00); wt.Add(v01); wt.Add(v10);
+                    wt.Add(v10); wt.Add(v01); wt.Add(v11);
                 }
                 runs++;
             }

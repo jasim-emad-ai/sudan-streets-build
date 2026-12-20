@@ -109,6 +109,23 @@ public class GameBootstrap : MonoBehaviour
             spawnPos = new Vector3(sp.x, sp.y + 0.02f, sp.z);
             spawnRot = sr;
         }
+        // keep the opening frame inside the city, not on the river's edge: if the chosen
+        // street is close to water, walk inland along the road until it is not
+        for (int k = 0; k < 30; k++)
+        {
+            bool nearWater = false;
+            for (int a = 0; a < 12 && !nearWater; a++)
+            {
+                Vector3 d = new Vector3(Mathf.Cos(a * Mathf.PI / 6f), 0f, Mathf.Sin(a * Mathf.PI / 6f));
+                for (float dd = 20f; dd <= 90f; dd += 10f)
+                    if (OSMBuilder.IsWaterWorld(spawnPos + d * dd)) { nearWater = true; break; }
+            }
+            if (!nearWater) break;
+            Vector3 next; Quaternion nr;
+            if (!OSMBuilder.SpawnOnRoad(spawnPos + spawnRot * Vector3.forward * 120f, out next, out nr)) break;
+            spawnPos = new Vector3(next.x, next.y + 0.02f, next.z);
+            spawnRot = nr;
+        }
         // verification spawn: ?spot=nile puts the car on the bank facing Burj Al Fateh
         if (Application.absoluteURL != null && Application.absoluteURL.Contains("spot=nile"))
         {
