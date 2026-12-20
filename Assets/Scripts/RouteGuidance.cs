@@ -232,8 +232,20 @@ public class RouteGuidance : MonoBehaviour
         HideArrow();
     }
 
+    float diagNext;
+
     private void UpdateTurnArrow()
     {
+        if (turnArrow != null && Time.time >= diagNext)
+        {
+            diagNext = Time.time + 1f;
+            Vector3 rel = turnArrow.position - player.position;
+            Debug.Log("ARROWDBG idx=" + activeTurnIndex + " active=" + turnArrow.gameObject.activeSelf
+                      + " d=" + Mathf.RoundToInt(rel.magnitude)
+                      + " rel=" + Mathf.RoundToInt(rel.x) + "," + Mathf.RoundToInt(rel.z)
+                      + " count=" + routeCount);
+        }
+
         if (activeTurnIndex < 0 || turnArrow == null)
             return;
 
