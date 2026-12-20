@@ -233,6 +233,10 @@ public class GameBootstrap : MonoBehaviour
             Vector3 toT = tw - best; toT.y = 0f;
             // face along the bank, not at the tower, so the road runs away down the frame
             Vector3 along = Vector3.Cross(Vector3.up, toT.normalized);
+            // swing the view 35 degrees toward the tower, so the road runs down the frame
+            // and the landmark sits in it
+            along = Quaternion.AngleAxis(35f, Vector3.up) * along;
+            if (Vector3.Dot(along, toT) < 0f) along = Quaternion.AngleAxis(-70f, Vector3.up) * along;
             spawnPos = new Vector3(best.x, 0.3f, best.z);
             spawnRot = Quaternion.LookRotation(along, Vector3.up);
             Debug.Log("SPAWN corniche at " + Mathf.RoundToInt(best.x) + "," + Mathf.RoundToInt(best.z)

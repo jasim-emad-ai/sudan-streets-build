@@ -1501,8 +1501,8 @@ public static class OSMBuilder
                         {
                             float xe = side == 0 ? x0 : x1;
                             float xo = side == 0 ? x0 - 2.5f : x1 + 2.5f;
-                            sv.Add(new Vector3(xe, -1.77f, z0b));
-                            sv.Add(new Vector3(xe, -1.77f, z1));
+                            sv.Add(new Vector3(xe, -1.86f, z0b));
+                            sv.Add(new Vector3(xe, -1.86f, z1));
                             sv.Add(new Vector3(xo, -0.34f, z1));
                             sv.Add(new Vector3(xo, -0.34f, z0b));
                         }
@@ -1510,8 +1510,8 @@ public static class OSMBuilder
                         {
                             float ze = side == 2 ? z0b : z1;
                             float zo = side == 2 ? z0b - 2.5f : z1 + 2.5f;
-                            sv.Add(new Vector3(x0, -1.77f, ze));
-                            sv.Add(new Vector3(x1, -1.77f, ze));
+                            sv.Add(new Vector3(x0, -1.86f, ze));
+                            sv.Add(new Vector3(x1, -1.86f, ze));
                             sv.Add(new Vector3(x1, -0.34f, zo));
                             sv.Add(new Vector3(x0, -0.34f, zo));
                         }
