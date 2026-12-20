@@ -988,11 +988,16 @@ public static class OSMBuilder
                     float span = 0f;
                     for (int k = 0; k < p.Length; k++)
                         span = Mathf.Max(span, (p[(k + 1) % p.Length] - p[k]).magnitude);
-                    if (span > 40f)
+                    if (span > 25f && b.h < 60f)
                     {
-                        bool shore = IsWaterLocal(mid.x + 30f, mid.y) || IsWaterLocal(mid.x - 30f, mid.y)
-                                  || IsWaterLocal(mid.x, mid.y + 30f) || IsWaterLocal(mid.x, mid.y - 30f)
-                                  || IsWaterLocal(mid.x, mid.y);
+                        bool shore = IsWaterLocal(mid.x, mid.y);
+                        for (int k = 0; k < p.Length && !shore; k++)
+                            if (IsWaterLocal(p[k].x, p[k].y)) shore = true;
+                        for (int a = 0; a < 8 && !shore; a++)
+                        {
+                            float ang = a * Mathf.PI / 4f;
+                            if (IsWaterLocal(mid.x + Mathf.Cos(ang) * 60f, mid.y + Mathf.Sin(ang) * 60f)) shore = true;
+                        }
                         if (shore) continue;
                     }
                 }
@@ -1473,7 +1478,7 @@ public static class OSMBuilder
             {
                 float x = -half + gx * cell;
                 float z = -half + gz * cell;
-                wv.Add(new Vector3(x, -0.20f, z));
+                wv.Add(new Vector3(x, -1.77f, z));
                 wu.Add(new Vector2(x * 0.055f, z * 0.055f));
             }
         int runs = 0;
@@ -1502,6 +1507,41 @@ public static class OSMBuilder
                     int v11 = v01 + 1;
                     wt.Add(v00); wt.Add(v01); wt.Add(v10);
                     wt.Add(v10); wt.Add(v01); wt.Add(v11);
+
+                    // a sloped bank from the water up to street level, so the river sits
+                    // below the city instead of at the same height as the asphalt
+                    float x0 = -half + wx * cell, z0b = -half + row * cell;
+                    float x1 = x0 + cell, z1 = z0b + cell;
+                    for (int side = 0; side < 4; side++)
+                    {
+                        int nx = wx + (side == 0 ? -1 : side == 1 ? 1 : 0);
+                        int nz = row + (side == 2 ? -1 : side == 3 ? 1 : 0);
+                        if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+                        if (waterMask[nz * n + nx] != 0) continue;
+                        int q0 = sv.Count;
+                        if (side == 0 || side == 1)
+                        {
+                            float xe = side == 0 ? x0 : x1;
+                            float xo = side == 0 ? x0 - 6f : x1 + 6f;
+                            sv.Add(new Vector3(xe, -1.77f, z0b));
+                            sv.Add(new Vector3(xe, -1.77f, z1));
+                            sv.Add(new Vector3(xo, -0.27f, z1));
+                            sv.Add(new Vector3(xo, -0.27f, z0b));
+                        }
+                        else
+                        {
+                            float ze = side == 2 ? z0b : z1;
+                            float zo = side == 2 ? z0b - 6f : z1 + 6f;
+                            sv.Add(new Vector3(x0, -1.77f, ze));
+                            sv.Add(new Vector3(x1, -1.77f, ze));
+                            sv.Add(new Vector3(x1, -0.27f, zo));
+                            sv.Add(new Vector3(x0, -0.27f, zo));
+                        }
+                        su.Add(new Vector2(0f, 0f)); su.Add(new Vector2(1f, 0f));
+                        su.Add(new Vector2(1f, 1f)); su.Add(new Vector2(0f, 1f));
+                        st2.Add(q0); st2.Add(q0 + 2); st2.Add(q0 + 1);
+                        st2.Add(q0); st2.Add(q0 + 3); st2.Add(q0 + 2);
+                    }
                 }
                 runs++;
             }
@@ -1514,7 +1554,7 @@ public static class OSMBuilder
         ripple.wrapMode = TextureWrapMode.Repeat;
         ripple.filterMode = FilterMode.Bilinear;
         wm.mainTexture = ripple;
-        wm.mainTextureScale = new Vector2(1f, 1f);
+        wm.mainTextureScale = new Vector2(6f, 6f);
         wm.SetFloat("_Glossiness", 0.82f);
         wm.SetFloat("_Metallic", 0.25f);
         wm.renderQueue = 1995;
@@ -1534,9 +1574,28 @@ public static class OSMBuilder
         sm.mainTextureScale = new Vector2(40f, 40f);
         sm.SetFloat("_Glossiness", 0.05f);
         sm.renderQueue = 1994;
-        // the shore strip is off for now: it was drawing across the river and reading as
-        // stripes. The water mesh itself is continuous; a proper shoreline comes later.
-        if (false) MeshObj(parent, "OSMShore", sv, st2, su, sm, ShadowCastingMode.Off);
+        // the sloped bank between street level and the water
+        MeshObj(parent, "OSMBankSlope", sv, st2, su, sm, ShadowCastingMode.Off);
+
+        // a few boats on the water near the confluence, so the river is a working river
+        if (TowerWorld.sqrMagnitude > 1f)
+        {
+            var rnd = new System.Random(777);
+            int boats = 0;
+            for (int i = 0; i < 400 && boats < 5; i++)
+            {
+                Vector3 c = TowerWorld + new Vector3((float)(rnd.NextDouble() - 0.5) * 260f, 0f,
+                                                     (float)(rnd.NextDouble() - 0.5) * 260f);
+                if (!IsWaterWorld(c)) continue;
+                var rot = Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f);
+                CityBuilder.Box(parent, "boat-hull", c + Vector3.up * (-1.77f + 0.35f),
+                                new Vector3(2.2f, 0.9f, 6.5f), MatLib.White, rot);
+                CityBuilder.Box(parent, "boat-cabin", c + Vector3.up * (-1.77f + 1.1f),
+                                new Vector3(1.7f, 0.9f, 2.4f), MatLib.Dark, rot);
+                boats++;
+            }
+            Debug.Log("OSMBOATS boats=" + boats);
+        }
 
         Debug.Log("OSMWATER runs=" + runs + " waterVerts=" + wv.Count + " bankVerts=" + bv.Count);
     }
