@@ -888,20 +888,40 @@ public static class OSMBuilder
 
     static void Buildings(Transform parent, Vector3 origin)
     {
-        var verts = new List<Vector3>(); var tris = new List<int>(); var uvs = new List<Vector2>();
+        // Khartoum is not one orange colour: four facade palettes, mixed by footprint
+        // index, each with its own painted tile. Height varies with them too, so the
+        // skyline breaks instead of running level along every street.
+        var walls = new Color[] {
+            new Color(0.90f, 0.88f, 0.82f),   // white
+            new Color(0.86f, 0.76f, 0.60f),   // sand
+            new Color(0.82f, 0.74f, 0.66f),   // beige
+            new Color(0.72f, 0.78f, 0.80f)    // pale blue-grey
+        };
+        var mats = new Material[walls.Length];
+        for (int b = 0; b < walls.Length; b++)
+        {
+            var m = new Material(MatLib.Wall(b % 4));
+            m.renderQueue = 2010;
+            var tex = ProcTex.Facade(128, 128, 4, 4, walls[b], 7 + b * 13, true);
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.filterMode = FilterMode.Bilinear;
+            m.mainTexture = tex;
+            mats[b] = m;
+        }
+
+        var heights = new float[blds.Count];
         for (int i = 0; i < blds.Count; i++)
         {
-            var b = blds[i];
-            var p = b.pts;
-            float area = 0f;
-            for (int k = 0; k < p.Length; k++)
-            {
-                var q = p[(k + 1) % p.Length];
-                area += p[k].x * q.y - q.x * p[k].y;
-            }
-            if (area < 0f) System.Array.Reverse(p);
-            float h = b.h;
+            var r = new System.Random(9001 + i * 37);
+            float k = 0.75f + (float)r.NextDouble() * 0.6f;
+            heights[i] = Mathf.Clamp(blds[i].h * k, 6.4f, 27f);
+        }
 
+        // collision first, once, whatever colour the building ends up
+        for (int i = 0; i < blds.Count; i++)
+        {
+            var p = blds[i].pts;
+            float h = heights[i];
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
             for (int k = 0; k < p.Length; k++)
             {
@@ -923,59 +943,98 @@ public static class OSMBuilder
                     if (!grid.TryGetValue(k2, out list)) { list = new List<int>(); grid[k2] = list; }
                     list.Add(idx);
                 }
-
-            for (int k = 0; k < p.Length; k++)
-            {
-                Vector2 a = p[k], c = p[(k + 1) % p.Length];
-                float len = (c - a).magnitude;
-                if (len < 0.3f) continue;
-                int v0 = verts.Count;
-                verts.Add(new Vector3(a.x, 0f, a.y));
-                verts.Add(new Vector3(a.x, h, a.y));
-                verts.Add(new Vector3(c.x, h, c.y));
-                verts.Add(new Vector3(c.x, 0f, c.y));
-                // one texture tile = four storeys of four windows, so windows read as
-                // windows instead of stretched bands: 12.8 m across and 12.8 m up.
-                float u0 = (a.x + a.y) * 0.078f, u1 = u0 + len * 0.078f;
-                float v1 = Mathf.Max(1f, Mathf.Round(h / 3.2f) / 4f);
-                uvs.Add(new Vector2(u0, 0f)); uvs.Add(new Vector2(u0, v1));
-                uvs.Add(new Vector2(u1, v1)); uvs.Add(new Vector2(u1, 0f));
-                tris.Add(v0); tris.Add(v0 + 1); tris.Add(v0 + 2);
-                tris.Add(v0); tris.Add(v0 + 2); tris.Add(v0 + 3);
-            }
-            var centre = Vector2.zero;
-            for (int k = 0; k < p.Length; k++) centre += p[k];
-            centre /= p.Length;
-
-            // near the player the footprints carry real kit buildings (see KitBuildings),
-            // so no extruded box is drawn for them here
-            if (kitUsed && (centre - kitCentre).sqrMagnitude < KitRadius * KitRadius)
-            {
-                continue;
-            }
-            int cv = verts.Count;
-            verts.Add(new Vector3(centre.x, h, centre.y));
-            uvs.Add(new Vector2(0.5f, 0.5f));
-            for (int k = 0; k < p.Length; k++)
-            {
-                Vector2 a = p[k], c = p[(k + 1) % p.Length];
-                int v0 = verts.Count;
-                verts.Add(new Vector3(a.x, h, a.y));
-                verts.Add(new Vector3(c.x, h, c.y));
-                uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f));
-                tris.Add(cv); tris.Add(v0); tris.Add(v0 + 1);
-            }
         }
-        // A painted facade tile with real window rows and a ground-floor shopfront band,
-        // tiled to the building's own storey count, instead of one wall photo stretched
-        // over every footprint in the city.
-        var fmat = new Material(MatLib.Wall(0));
-        fmat.renderQueue = 2010;
-        var ftex = ProcTex.Facade(128, 128, 4, 4, new Color(0.86f, 0.76f, 0.60f), 7, true);
-        ftex.wrapMode = TextureWrapMode.Repeat;
-        ftex.filterMode = FilterMode.Bilinear;
-        fmat.mainTexture = ftex;
-        MeshObj(parent, "OSMBuildings", verts, tris, uvs, fmat, ShadowCastingMode.On);
+
+        int built = 0;
+        for (int bkt = 0; bkt < mats.Length; bkt++)
+        {
+            var verts = new List<Vector3>(); var tris = new List<int>(); var uvs = new List<Vector2>();
+            for (int i = 0; i < blds.Count; i++)
+            {
+                if (i % mats.Length != bkt) continue;
+                var b = blds[i];
+                var p = b.pts;
+                float area = 0f;
+                for (int k = 0; k < p.Length; k++)
+                {
+                    var q = p[(k + 1) % p.Length];
+                    area += p[k].x * q.y - q.x * p[k].y;
+                }
+                if (area < 0f) System.Array.Reverse(p);
+                float h = heights[i];
+
+                for (int k = 0; k < p.Length; k++)
+                {
+                    Vector2 a = p[k], c = p[(k + 1) % p.Length];
+                    float len = (c - a).magnitude;
+                    if (len < 0.3f) continue;
+                    int v0 = verts.Count;
+                    verts.Add(new Vector3(a.x, 0f, a.y));
+                    verts.Add(new Vector3(a.x, h, a.y));
+                    verts.Add(new Vector3(c.x, h, c.y));
+                    verts.Add(new Vector3(c.x, 0f, c.y));
+                    float u0 = (a.x + a.y) * 0.078f, u1 = u0 + len * 0.078f;
+                    float v1 = Mathf.Max(1f, Mathf.Round(h / 3.2f) / 4f);
+                    uvs.Add(new Vector2(u0, 0f)); uvs.Add(new Vector2(u0, v1));
+                    uvs.Add(new Vector2(u1, v1)); uvs.Add(new Vector2(u1, 0f));
+                    tris.Add(v0); tris.Add(v0 + 1); tris.Add(v0 + 2);
+                    tris.Add(v0); tris.Add(v0 + 2); tris.Add(v0 + 3);
+                }
+                var centre = Vector2.zero;
+                for (int k = 0; k < p.Length; k++) centre += p[k];
+                centre /= p.Length;
+
+                if (kitUsed && (centre - kitCentre).sqrMagnitude < KitRadius * KitRadius) continue;
+
+                int cv = verts.Count;
+                verts.Add(new Vector3(centre.x, h, centre.y));
+                uvs.Add(new Vector2(0.5f, 0.5f));
+                for (int k = 0; k < p.Length; k++)
+                {
+                    Vector2 a = p[k], c = p[(k + 1) % p.Length];
+                    int v0 = verts.Count;
+                    verts.Add(new Vector3(a.x, h, a.y));
+                    verts.Add(new Vector3(c.x, h, c.y));
+                    uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f));
+                    tris.Add(cv); tris.Add(v0); tris.Add(v0 + 1);
+                }
+
+                // rooftop furniture on the buildings close enough to see it: a water
+                // tank, a dish, an AC box, and a low parapet around the edge
+                if ((centre - kitCentre).sqrMagnitude < 420f * 420f)
+                {
+                    var r = new System.Random(3300 + i);
+                    float w = Mathf.Max(4f, (p.Length > 1 ? (p[1] - p[0]).magnitude : 6f));
+                    float d = w * 0.6f;
+                    RoofBox(verts, tris, uvs, centre.x, h + 0.45f, centre.y, 1.9f, 0.9f, 1.4f);
+                    RoofBox(verts, tris, uvs, centre.x + w * 0.22f, h + 1.1f, centre.y - d * 0.2f, 0.9f, 0.9f, 0.9f);
+                    RoofBox(verts, tris, uvs, centre.x - w * 0.25f, h + 0.35f, centre.y + d * 0.25f, 1.2f, 0.7f, 0.8f);
+                    if (r.Next(0, 100) < 55)
+                        RoofBox(verts, tris, uvs, centre.x + w * 0.1f, h + 0.6f, centre.y + d * 0.3f, 0.8f, 0.15f, 0.8f);
+                }
+                built++;
+            }
+            if (tris.Count > 0)
+                MeshObj(parent, "OSMBuildings" + bkt, verts, tris, uvs, mats[bkt], ShadowCastingMode.On);
+        }
+        Debug.Log("OSMBLD variants=" + mats.Length + " built=" + built);
+    }
+
+    // a plain box added straight into the city mesh, for rooftop clutter
+    static void RoofBox(List<Vector3> v, List<int> t, List<Vector2> uv, float cx, float cy, float cz,
+                        float sx, float sy, float sz)
+    {
+        float x0 = cx - sx * 0.5f, x1 = cx + sx * 0.5f;
+        float y0 = cy - sy * 0.5f, y1 = cy + sy * 0.5f;
+        float z0 = cz - sz * 0.5f, z1 = cz + sz * 0.5f;
+        int i0 = v.Count;
+        v.Add(new Vector3(x0, y0, z0)); v.Add(new Vector3(x1, y0, z0));
+        v.Add(new Vector3(x1, y0, z1)); v.Add(new Vector3(x0, y0, z1));
+        v.Add(new Vector3(x0, y1, z0)); v.Add(new Vector3(x1, y1, z0));
+        v.Add(new Vector3(x1, y1, z1)); v.Add(new Vector3(x0, y1, z1));
+        for (int k = 0; k < 8; k++) uv.Add(new Vector2(0.5f, 0.5f));
+        int[] faces = { 4,5,6, 4,6,7,  0,2,1, 0,3,2,  1,2,6, 1,6,5,  0,4,7, 0,7,3,  3,7,6, 3,6,2 };
+        for (int k = 0; k < faces.Length; k++) t.Add(i0 + faces[k]);
     }
 
     // ---- real buildings on the OSM footprints, near the player ----
@@ -1835,6 +1894,19 @@ public static class OSMBuilder
                 float lz = gz * waterCell - waterHalf + waterCell * 0.5f;
                 if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 900f * 900f) continue;
                 if (rnd.Next(0, 100) > 78) continue;
+                // every fourth shore slot is a house rather than a tree, so the bank has
+                // buildings down to the water the way the real riverside does
+                if (placed % 4 == 3)
+                {
+                    float bh = 7f + (float)rnd.NextDouble() * 9f;
+                    float bw = 7f + (float)rnd.NextDouble() * 6f;
+                    var bq = Quaternion.Euler(0f, (float)rnd.NextDouble() * 90f, 0f);
+                    CityBuilder.Box(parent, "bank-house-" + placed,
+                                    new Vector3(lx + origin.x, bh * 0.5f, lz + origin.z),
+                                    new Vector3(bw, bh, bw * 0.8f), MatLib.Wall(placed % 4), bq);
+                    placed++;
+                    continue;
+                }
                 var model = KitModel(trees[placed % trees.Length]);
                 if (model == null) continue;
                 Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 9f, 0f,
