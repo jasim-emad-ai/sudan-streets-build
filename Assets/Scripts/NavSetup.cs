@@ -120,17 +120,17 @@ public class NavSetup : MonoBehaviour
         line.useWorldSpace = true;
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.receiveShadows = false;
-        var arrowGo = new GameObject("TurnArrow");
-        arrowGo.transform.SetParent(routeGo.transform, false);
-        Arrow(arrowGo.transform, new Color(0.25f, 1f, 0.45f));
         route = routeGo.AddComponent<RouteGuidance>();
         route.pathfinder = pathfinder;
         route.player = car.transform;
         route.target = navTarget;
-        route.turnArrow = arrowGo.transform;
-        // the car spawns about six metres from the junction node, and the stock eight
-        // metre "already passed" rule hid the arrow on the very corner it should mark
-        route.passedTurnDistance = 3f;
+        // No turn arrow. Measured: the route's first node is the junction the car stands
+        // on, so the corner is nought to six metres away, inside the arrow's own minimum
+        // distance, and the arrow either sat inside the car or flickered on and off. The
+        // route line and the minimap already show the way; a stray marker is worse than
+        // none. The arrow code stays in RouteGuidance for the day the route is anchored
+        // to the car's own road segment.
+        route.turnArrow = null;
         // a bright thin line riding on top of the ribbon: the ribbon shows the road to
         // take, the thin line shows which way along it
         var underGo = new GameObject("RouteEdge");
