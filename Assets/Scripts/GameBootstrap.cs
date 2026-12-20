@@ -164,6 +164,12 @@ public class GameBootstrap : MonoBehaviour
                         for (float m = 8f; m < total - 20f && open; m += 10f)
                             if (OSMBuilder.BuildingAt(cand + st * m + Vector3.up * 1.6f)) open = false;
                         if (!open) continue;
+                        // and the river has to be in the shot: the line to the tower
+                        // must cross water, so the camera stands on the far side of it
+                        int waterHits = 0;
+                        for (float m = 8f; m < total - 20f; m += 10f)
+                            if (OSMBuilder.IsWaterWorld(cand + st * m)) waterHits++;
+                        if (waterHits < 3) continue;
                         bool wn = false;
                         for (int a3 = 0; a3 < 16 && !wn; a3++)
                         {
