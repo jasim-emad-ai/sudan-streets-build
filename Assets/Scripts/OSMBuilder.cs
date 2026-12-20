@@ -2297,6 +2297,21 @@ public static class OSMBuilder
     }
 
     // True when a point sits inside a building footprint below its roof.
+    // A building at this point, with no window: the camera needs this answer anywhere
+    // on the map, while Blocked() keeps its old bounds for car collision.
+    public static bool BuildingAt(Vector3 p)
+    {
+        if (!ready) return false;
+        Near(p, scratch);
+        for (int i = 0; i < scratch.Count; i++)
+        {
+            var b = boxes[scratch[i]];
+            if (p.y > b.h) continue;
+            if (p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ) return true;
+        }
+        return false;
+    }
+
     public static bool Blocked(Vector3 p)
     {
         if (!ready) return false;
