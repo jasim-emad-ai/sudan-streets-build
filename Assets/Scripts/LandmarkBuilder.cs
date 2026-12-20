@@ -35,7 +35,7 @@ public static class LandmarkBuilder
     const float FatehR = 17f;          // long radius at the widest point
     const float FatehZS = 0.78f;       // narrow axis / long axis: a real oval, not a drum
     const int FatehFloors = 21;
-    const int FatehSeg = 30;
+    const int FatehSeg = 48;
 
     static float FatehProfile(float t)
     {
@@ -62,25 +62,45 @@ public static class LandmarkBuilder
 
         // podium: a wide low base with a white skirt, as the real one has
         CityBuilder.Box(t, "Podium", c + new Vector3(0f, FatehPodium * 0.5f, 0f),
-                        new Vector3(58f, FatehPodium, 44f), MatLib.Dark);
-        Ellipse(t, "Skirt", c + new Vector3(0f, 1.4f, 0f), 34f, 27f, 2.8f, cream);
-        Ellipse(t, "PodiumCap", c + new Vector3(0f, FatehPodium, 0f), 30f, 23f, 1.1f, cream);
+                        new Vector3(72f, FatehPodium, 58f), MatLib.Dark);
+        Ellipse(t, "Skirt", c + new Vector3(0f, 1.4f, 0f), 40f, 32f, 2.8f, cream);
+        Ellipse(t, "PodiumCap", c + new Vector3(0f, FatehPodium, 0f), 36f, 28f, 1.1f, cream);
 
-        // the egg: one lofted skin, split into a white submesh and a blue glass one so
-        // every floor reads as a white band with a blue band above it
-        int rows = FatehFloors * 2;
+        // the egg: one lofted skin in two submeshes. Every floor is a wide white band
+        // with a narrow blue glass band above it, and the top four floors are solid
+        // glass, as the photographs show. Bands are built from the same loft, so their
+        // edges follow the surface instead of stepping across a separate mesh.
+        var bounds = new System.Collections.Generic.List<float>();
+        var isGlass = new System.Collections.Generic.List<bool>();
+        for (int f = 0; f < FatehFloors; f++)
+        {
+            float t0 = (float)f / FatehFloors;
+            float t1 = (float)(f + 1) / FatehFloors;
+            if (f >= FatehFloors - 4) { bounds.Add(t0); isGlass.Add(true); }
+            else
+            {
+                bounds.Add(t0); isGlass.Add(false);
+                bounds.Add(Mathf.Lerp(t0, t1, 0.62f)); isGlass.Add(true);
+            }
+        }
+        bounds.Add(1f);
+
+        const int Sub = 2;                      // rows inside each band, for a smooth curve
+        int bands = isGlass.Count;
+        int rows = bands * Sub;
         var v = new System.Collections.Generic.List<Vector3>();
         var uvs = new System.Collections.Generic.List<Vector2>();
         for (int i = 0; i <= rows; i++)
         {
-            float f = (float)i / rows;
-            float y = FatehPodium + f * FatehH;
-            float r = FatehProfile(f) * FatehR;
+            int b = Mathf.Min(i / Sub, bands - 1);
+            float t = Mathf.Lerp(bounds[b], bounds[b + 1], (i - b * Sub) / (float)Sub);
+            float y = FatehPodium + t * FatehH;
+            float r = FatehProfile(t) * FatehR;
             for (int k = 0; k <= FatehSeg; k++)
             {
                 float a = k * Mathf.PI * 2f / FatehSeg;
                 v.Add(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r * FatehZS));
-                uvs.Add(new Vector2(k / (float)FatehSeg, f));
+                uvs.Add(new Vector2(k / (float)FatehSeg, t));
             }
         }
         var creamT = new System.Collections.Generic.List<int>();
@@ -88,9 +108,7 @@ public static class LandmarkBuilder
         int row = FatehSeg + 1;
         for (int i = 0; i < rows; i++)
         {
-            int floor = i / 2;
-            bool blueRow = (i % 2 == 1) || floor >= FatehFloors - 4;
-            var list = blueRow ? glassT : creamT;
+            var list = isGlass[Mathf.Min(i / Sub, bands - 1)] ? glassT : creamT;
             for (int k = 0; k < FatehSeg; k++)
             {
                 int a0 = i * row + k, b0 = a0 + 1, a1 = a0 + row, b1 = a1 + 1;

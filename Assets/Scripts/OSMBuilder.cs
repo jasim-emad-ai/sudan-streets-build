@@ -1563,6 +1563,43 @@ public static class OSMBuilder
 
     // One landmark down the street the game opens on, so the city has a shape and not
     // only rows of blocks, and the far end of the road is not empty sky.
+
+    // The tower belongs on the bank, so find the water nearest the confluence in the
+    // OSM water mask and step off it onto the land behind it. Placing it by hand put it
+    // half a kilometre inland, which is why the river never appeared beside it.
+    static Vector2 BankSpot(Vector2 anchor)
+    {
+        if (waterMask == null) return anchor;
+        Vector2 water = anchor;
+        float bd = float.MaxValue;
+        for (int gz = 0; gz < waterN; gz++)
+            for (int gx = 0; gx < waterN; gx++)
+            {
+                if (waterMask[gz * waterN + gx] == 0) continue;
+                var p = new Vector2(gx * waterCell - waterHalf + waterCell * 0.5f,
+                                    gz * waterCell - waterHalf + waterCell * 0.5f);
+                float d = (p - anchor).sqrMagnitude;
+                if (d < bd) { bd = d; water = p; }
+            }
+        for (int a = 0; a < 24; a++)
+        {
+            var dir = new Vector2(Mathf.Cos(a * Mathf.PI / 12f), Mathf.Sin(a * Mathf.PI / 12f));
+            for (float d = 8f; d < 300f; d += 6f)
+            {
+                var q = water + dir * d;
+                if (IsWaterLocal(q.x, q.y)) continue;
+                var back = q + dir * 40f;
+                if (IsWaterLocal(back.x, back.y)) back = q + dir * 20f;
+                for (int k = 0; k < 12 && IsWaterLocal(back.x, back.y); k++) back += dir * 10f;
+                Debug.Log("OSMBANK water=" + Mathf.RoundToInt(water.x) + "," + Mathf.RoundToInt(water.y)
+                          + " land=" + Mathf.RoundToInt(back.x) + "," + Mathf.RoundToInt(back.y)
+                          + " off=" + Mathf.RoundToInt(d));
+                return back;
+            }
+        }
+        return anchor;
+    }
+
     static void Landmarks(Transform parent, Vector3 origin)
     {
         Vector2 at, dir;
@@ -1570,8 +1607,7 @@ public static class OSMBuilder
         // Burj Al Fateh stands on the south bank of the Blue Nile at the confluence,
         // next to the Friendship Hall, with Tuti island and its bridge across the water.
         // Walk out from the confluence until the spot is on land, not in the river.
-        Vector2 spot = new Vector2(-300f, -120f);
-        for (int step = 0; step < 40 && IsWaterLocal(spot.x, spot.y); step++) spot += new Vector2(0f, -25f);
+        Vector2 spot = BankSpot(new Vector2(0f, 0f));
         Vector3 w = origin + new Vector3(spot.x, 0f, spot.y);
         LandmarkBuilder.FatehTower(parent, w);
         TowerWorld = w;
