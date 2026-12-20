@@ -1,0 +1,40 @@
+newmtl Body
+Kd 0.62 0.10 0.09
+map_Kd Body.bmp
+newmtl Chrome
+Kd 0.90 0.90 0.90
+map_Kd Chrome.bmp
+newmtl Glass
+Kd 0.16 0.20 0.23
+map_Kd window.bmp
+newmtl FrontLights
+Kd 0.95 0.95 0.88
+map_Kd Headlight.bmp
+newmtl RearLights
+Kd 0.70 0.08 0.07
+map_Kd RearLight.bmp
+newmtl Grille
+Kd 0.25 0.25 0.25
+map_Kd Grille.bmp
+newmtl Rim
+Kd 0.80 0.80 0.82
+map_Kd Alloy_01.bmp
+newmtl Tyre
+Kd 0.06 0.06 0.06
+map_Kd Tyre_Tile.bmp
+newmtl BlackPlastic
+Kd 0.08 0.08 0.09
+newmtl Interior
+Kd 0.20 0.18 0.16
+map_Kd Interior.bmp
+newmtl Underside
+Kd 0.10 0.10 0.10
+map_Kd Underside.bmp
+newmtl Badge
+Kd 0.85 0.85 0.85
+map_Kd Badge.bmp
+newmtl License
+Kd 0.90 0.90 0.85
+map_Kd License.bmp
+newmtl WheelViewBlocker
+Kd 0.05 0.05 0.05

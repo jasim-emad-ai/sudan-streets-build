@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <!-- unity template variables: %UNITY_WIDTH% %UNITY_HEIGHT% %UNITY_WEB_NAME% %UNITY_WEBGL_LOADER_URL% %UNITY_WEBGL_DATA_URL% %UNITY_WEBGL_FRAMEWORK_URL% %UNITY_WEBGL_CODE_URL% -->
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>شوارع السودان</title>
+  <meta name="description" content="لعبة قيادة في شوارع الخرطوم، تشتغل من المتصفح على الجوال بدون تحميل.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="شوارع السودان">
+  <meta property="og:title" content="شوارع السودان — سوّق في شوارع الخرطوم">
+  <meta property="og:description" content="لعبة قيادة من المتصفح: شوارع الخرطوم، مرور، مساجد، ونهر النيل. تشتغل على الجوال بدون تحميل.">
+  <meta property="og:url" content="https://jasim-emad-ai-sudan-streets-unity.static.hf.space/">
+  <meta property="og:image" content="https://jasim-emad-ai-sudan-streets-unity.static.hf.space/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="400">
+  <meta property="og:image:alt" content="لقطة من اللعبة: سيارة حمراء في شارع بالخرطوم">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="شوارع السودان">
+  <meta name="twitter:description" content="لعبة قيادة في شوارع الخرطوم من المتصفح.">
+  <meta name="twitter:image" content="https://jasim-emad-ai-sudan-streets-unity.static.hf.space/og.jpg">
+  <meta name="theme-color" content="#10141a">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      background: #10141a; color: #f3ede1;
+      font-family: "Segoe UI", "Noto Naskh Arabic", "Geeza Pro", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    #stage { position: absolute; inset: 0; }
+    #unity-canvas { width: 100%; height: 100%; display: block; background: #10141a; outline: none; }
+    #loader {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      background: radial-gradient(120% 90% at 50% 0%, #1d2733 0%, #10141a 62%, #0b0e12 100%);
+      text-align: center; padding: 24px; transition: opacity .35s ease;
+    }
+    #loader.hide { opacity: 0; pointer-events: none; }
+    .logo {
+      font-size: clamp(30px, 9vw, 54px); font-weight: 700; letter-spacing: 0;
+      color: #f6e7c8; text-shadow: 0 2px 0 #7a3f12, 0 10px 30px rgba(0,0,0,.55);
+    }
+    .tag { margin-top: 6px; font-size: clamp(13px, 3.6vw, 17px); color: #c9bda6; }
+    .bar {
+      width: min(360px, 74vw); height: 10px; border-radius: 99px;
+      background: #232a34; overflow: hidden; box-shadow: inset 0 0 0 1px #313a46;
+    }
+    .fill { width: 0%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #d9a441, #f0c463); transition: width .18s linear; }
+    .hint { font-size: clamp(12px, 3.2vw, 15px); color: #9aa4b1; }
+    .hint b { color: #e7dcc6; font-weight: 600; }
+    #banner { position: absolute; inset-inline: 0; top: 0; font-size: 14px; }
+    #banner div { padding: 10px 14px; text-align: center; }
+    #err { position: absolute; inset-inline: 0; bottom: 12px; text-align: center; font-size: 13px; color: #f0a3a3; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="unity-canvas" width="960" height="600" tabindex="-1"></canvas>
+
+    <div id="loader">
+      <div>
+        <div class="logo">شوارع السودان</div>
+        <div class="tag">سوّق في شوارع الخرطوم</div>
+      </div>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="hint" id="hint">بنجهّز اللعبة… <b id="pct">0%</b></div>
+    </div>
+
+    <div id="banner"></div>
+  </div>
+
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    var loader = document.querySelector("#loader");
+    var fill = document.querySelector("#fill");
+    var pct = document.querySelector("#pct");
+    var hint = document.querySelector("#hint");
+    var banner = document.querySelector("#banner");
+
+    function showBanner(msg, type) {
+      var div = document.createElement("div");
+      div.textContent = msg;
+      div.style.background = type === "error" ? "#7a1d1d" : "#3a2f14";
+      banner.appendChild(div);
+      if (type !== "error") setTimeout(function () { banner.removeChild(div); }, 5000);
+    }
+
+    var config = {
+      dataUrl: "Build/WebGL.data.unityweb",
+      frameworkUrl: "Build/WebGL.framework.js.unityweb",
+      codeUrl: "Build/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Jasim Emad",
+      productName: "Sudan Streets",
+      productVersion: "1.0",
+      showBanner: showBanner
+    };
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) config.devicePixelRatio = 1;
+
+    var script = document.createElement("script");
+    script.src = "Build/WebGL.loader.js";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        var p = Math.round(progress * 100);
+        fill.style.width = p + "%";
+        pct.textContent = p + "%";
+        if (progress >= 1) hint.textContent = "خلاص، بنبدأ…";
+      }).then(function (instance) {
+        loader.classList.add("hide");
+        setTimeout(function () { loader.style.display = "none"; }, 400);
+        window.unityInstance = instance;
+      }).catch(function (message) {
+        hint.textContent = "ما قدرنا نحمّل اللعبة";
+        var e = document.createElement("div");
+        e.id = "err";
+        e.textContent = "حاول تحدّث الصفحة. لو تكرر، بلّغنا بالرسالة: " + message;
+        document.querySelector("#stage").appendChild(e);
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

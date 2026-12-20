@@ -1,0 +1,13 @@
+{
+  "profiles": [
+    { "name": "low",    "targetFrameRate": 30, "farClip": 420.0, "fogDensity": 0.0026,
+      "kitRadius": 190, "maxProps": 140, "pedestrians": 14, "traffic": 8,
+      "pixelLightCount": 1, "lodBias": 0.6 },
+    { "name": "medium", "targetFrameRate": 45, "farClip": 650.0, "fogDensity": 0.0016,
+      "kitRadius": 260, "maxProps": 260, "pedestrians": 26, "traffic": 12,
+      "pixelLightCount": 1, "lodBias": 0.8 },
+    { "name": "high",   "targetFrameRate": 60, "farClip": 900.0, "fogDensity": 0.0010,
+      "kitRadius": 320, "maxProps": 380, "pedestrians": 40, "traffic": 18,
+      "pixelLightCount": 2, "lodBias": 1.0 }
+  ]
+}

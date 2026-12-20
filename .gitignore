@@ -1,0 +1,10 @@
+Library/
+Temp/
+Obj/
+Logs/
+build/
+*.csproj
+*.sln
+# the Android signing key never goes in the repository
+keystore/
+*.keystore

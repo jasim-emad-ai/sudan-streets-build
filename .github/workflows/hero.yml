@@ -1,0 +1,58 @@
+name: Build Hero street
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Unity Hero street build
+    runs-on: ubuntu-latest
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      IMAGE: unityci/editor:ubuntu-6000.7.0f1-webgl-4.0.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /opt/az /usr/local/share/chromium 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Pull Unity editor image
+        run: |
+          for i in 1 2 3; do
+            docker pull "$IMAGE" && break || { echo "pull retry $i"; sleep 20; }
+          done
+          docker image ls
+          df -h /
+
+      - name: Activate free Personal seat and build WebGL
+        run: |
+          docker run --rm --user root --shm-size=2g \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            --entrypoint /bin/bash "$IMAGE" -c '
+              set -e
+              CLI=$(ls /opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client 2>/dev/null || find /opt/unity -name Unity.Licensing.Client -maxdepth 8 | head -1)
+              echo "licensing client: $CLI"
+              for i in 1 2 3; do
+                "$CLI" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" && break || { echo "activation retry $i"; sleep 15; }
+              done
+              "$CLI" --showEntitlements || true
+              /opt/unity/Editor/Unity -batchmode -nographics -quit \
+                -projectPath /project -executeMethod BuildScript.BuildHeroWebGL -logFile -
+            '
+
+      - name: Show build output
+        if: always()
+        run: ls -la build/Hero 2>/dev/null | head -20; df -h /
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-Hero
+          path: build/Hero
+          if-no-files-found: warn

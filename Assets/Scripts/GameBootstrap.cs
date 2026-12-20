@@ -1,0 +1,152 @@
+﻿using UnityEngine;
+using UnityEngine.Rendering;
+
+public class GameBootstrap : MonoBehaviour
+{
+    public MaterialSet materials;
+
+    void Awake()
+    {
+#if UNITY_ANDROID
+        // low-end phone: a steady 30 is better than a ragged 45
+        Application.targetFrameRate = 30;
+        QualitySettings.vSyncCount = 0;
+#else
+        Application.targetFrameRate = 60;
+#endif
+        QualitySettings.SetQualityLevel(0, true);
+        QualitySettings.shadows = ShadowQuality.Disable;
+        QualitySettings.shadowDistance = 0f;
+        QualitySettings.antiAliasing = 0;
+        QualitySettings.pixelLightCount = 1;
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.Disable;
+        QualitySettings.lodBias = 0.6f;
+
+        MatLib.Set(materials);
+
+        // weak-phone profile from Resources/perf.json: the A12 runs the low one
+        var perf = PerfProfile.Load();
+        Application.targetFrameRate = perf.targetFrameRate;
+        QualitySettings.pixelLightCount = perf.pixelLightCount;
+        QualitySettings.lodBias = perf.lodBias;
+
+        var sky = MatLib.Skybox;
+        if (sky != null)
+        {
+            sky.SetTexture("_MainTex", ProcTex.Sky(512, 256));
+            RenderSettings.skybox = sky;
+        }
+
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+#if UNITY_ANDROID
+        RenderSettings.fogDensity = 0.0030f;   // fog hides the cut-off at the shorter draw distance
+#else
+        RenderSettings.fogDensity = 0.0009f;
+#endif
+        RenderSettings.fogColor = new Color(0.90f, 0.84f, 0.72f);
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.46f, 0.52f, 0.60f);
+        RenderSettings.ambientEquatorColor = new Color(0.50f, 0.45f, 0.38f);
+        RenderSettings.ambientGroundColor = new Color(0.26f, 0.21f, 0.16f);
+
+        var sunGo = new GameObject("Sun");
+        var sun = sunGo.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.color = new Color(1f, 0.87f, 0.70f);
+        sun.intensity = 1.65f;
+        sun.shadows = LightShadows.None;
+        sun.shadowStrength = 0f;
+        sunGo.transform.rotation = Quaternion.Euler(34f, 128f, 0f);
+
+        DynamicGI.UpdateEnvironment();
+
+        RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+        RenderSettings.reflectionIntensity = 1f;
+        RenderSettings.customReflectionTexture = null;
+
+        var world = new GameObject("World").transform;
+        world.SetParent(transform, false);
+
+        // static city gets batched; traffic and the player car stay unbatched so they can move
+        var cityRoot = new GameObject("City").transform;
+        cityRoot.SetParent(world, false);
+        // The world is real Khartoum now: the street network and the building footprints
+        // come from OpenStreetMap, and the kit buildings stand on those footprints near
+        // the player. CityBuilder's invented street is no longer built.
+        try
+        {
+            OSMBuilder.Build(cityRoot, Vector3.zero);
+        }
+        catch (System.Exception e)
+        {
+            OSMBuilder.DiagError = e.GetType().Name + ": " + e.Message;
+            Debug.LogException(e);
+        }
+
+        // one mesh per material for everything static: on a phone the draw calls
+        // matter more than the vertices
+        StaticMerge.Merge(cityRoot, "CityMerged");
+
+        var moving = new GameObject("Moving").transform;
+        moving.SetParent(world, false);
+
+        // people on the pavements and traffic in the lanes, on the real OSM streets
+        StreetLife.Build(moving, Vector3.zero, perf.pedestrians, perf.traffic, 20261220);
+        // the old strip's traffic drives on a street the player cannot reach (the car is
+        // held inside the OSM district), so it only cost renderers
+        // VehicleFactory.SpawnTraffic(moving);
+
+        // start on the street network itself, facing along the street, so the first
+        // seconds of driving do not end in a wall
+        // start at the middle of the OSM district: the extract is centred on the confluence,
+        // so the busiest street node near the origin is a real Khartoum street
+        Vector3 spawnPos = new Vector3(0f, 0.02f, 0f);
+        Quaternion spawnRot = Quaternion.identity;
+        Vector3 sp; Quaternion sr;
+        if (OSMBuilder.SpawnOnRoad(spawnPos, out sp, out sr))
+        {
+            spawnPos = new Vector3(sp.x, sp.y + 0.02f, sp.z);
+            spawnRot = sr;
+        }
+        OSMBuilder.DebugAt(spawnPos);
+        OSMBuilder.Diag = "roads " + OSMBuilder.DiagRoads + " bld " + OSMBuilder.DiagBuildings +
+                          " kit " + OSMBuilder.DiagKitPlaced + "/" + OSMBuilder.DiagKitMerged +
+                          " spawn " + Mathf.RoundToInt(spawnPos.x) + "," + Mathf.RoundToInt(spawnPos.z) +
+                          (string.IsNullOrEmpty(OSMBuilder.DiagError) ? "" : " ERR " + OSMBuilder.DiagError);
+        var car = VehicleFactory.CreatePlayer(moving, spawnPos, spawnRot.eulerAngles.y);
+
+        var camGo = new GameObject("MainCamera");
+        camGo.tag = "MainCamera";
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.Skybox;
+        cam.fieldOfView = 62f;
+#if UNITY_ANDROID
+        cam.farClipPlane = perf.farClip;
+        cam.allowHDR = false;
+        cam.allowMSAA = false;
+#else
+        cam.farClipPlane = Mathf.Max(perf.farClip, 900f);
+#endif
+        cam.nearClipPlane = 0.3f;
+        camGo.transform.position = car.transform.position + new Vector3(0f, 3.2f, -7.9f);
+
+        var follow = camGo.AddComponent<FollowCamera>();
+        follow.target = car.transform;
+        follow.car = car;
+
+        LowResRenderer.Attach(cam);
+
+        gameObject.AddComponent<Diagnostics>();
+
+        var mr = gameObject.AddComponent<MissionRunner>();
+        mr.Init(world, car);
+
+        // navigation: the road graph, the map, the minimap, the route line and the
+        // target marker, all built from code against the same OSM streets
+        NavSetup.Build(world, car, mr);
+
+        var hud = gameObject.AddComponent<Hud>();
+        hud.Init(car);
+    }
+}

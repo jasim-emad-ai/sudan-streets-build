@@ -1,0 +1,83 @@
+name: Build Android
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Unity Android build
+    runs-on: ubuntu-latest
+    env:
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      IMAGE: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0
+    steps:
+      - uses: actions/checkout@v4
+
+      # The signing key lives in a secret, never in the repository. Without it the
+      # build stops here: an unsigned APK cannot install over the player's copy.
+      - name: Install the signing key from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEYALIAS_PASS: ${{ secrets.KEYALIAS_PASS }}
+        run: |
+          set -e
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::KEYSTORE_BASE64 secret is missing - refusing to build an unsigned APK"; exit 1; fi
+          if [ -z "$KEYSTORE_PASS" ] || [ -z "$KEYALIAS_PASS" ]; then echo "::error::KEYSTORE_PASS or KEYALIAS_PASS secret is missing"; exit 1; fi
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/sudan.keystore
+          test -s keystore/sudan.keystore || { echo "::error::the decoded keystore is empty"; exit 1; }
+          echo "signing key installed"
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache /usr/share/swift /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /opt/az /usr/local/share/chromium 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Pull Unity editor image
+        run: |
+          for i in 1 2 3; do
+            docker pull "$IMAGE" && break || { echo "pull retry $i"; sleep 20; }
+          done
+          docker image ls
+          df -h /
+
+      - name: Activate free Personal seat and build Android
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEYALIAS_PASS: ${{ secrets.KEYALIAS_PASS }}
+          KEYALIAS_NAME: ${{ secrets.KEYALIAS_NAME }}
+        run: |
+          docker run --rm --user root --shm-size=2g \
+            -v "$PWD:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e KEYSTORE_PASS -e KEYALIAS_NAME -e KEYALIAS_PASS \
+            --entrypoint /bin/bash "$IMAGE" -c '
+              set -e
+              CLI=$(ls /opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client 2>/dev/null || find /opt/unity -name Unity.Licensing.Client -maxdepth 8 | head -1)
+              echo "licensing client: $CLI"
+              for i in 1 2 3; do
+                "$CLI" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" && break || { echo "activation retry $i"; sleep 15; }
+              done
+              "$CLI" --showEntitlements || true
+              /opt/unity/Editor/Unity -batchmode -nographics -quit \
+                -projectPath /project -executeMethod BuildScript.BuildAndroid -logFile -
+            '
+
+      - name: Remove the signing key from the runner
+        if: always()
+        run: rm -f keystore/sudan.keystore
+
+      - name: Show build output
+        if: always()
+        run: ls -la build/Android 2>/dev/null | head -20; df -h /
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-Android
+          path: build/Android
+          if-no-files-found: warn
