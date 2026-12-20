@@ -150,18 +150,20 @@ public class RouteGuidance : MonoBehaviour
         // because it only compares two route points with each other.
         if (player != null && routeCount >= 2)
         {
-            Vector3 firstLeg = routePoints[1] - player.position;
+            // the turn is at the first route point: that is the junction the car stands
+            // at, and the route leaves the car's heading there
+            Vector3 firstLeg = routePoints[0] - player.position;
             firstLeg.y = 0f;
             Vector3 heading = player.forward;
             heading.y = 0f;
             if (firstLeg.sqrMagnitude > 1f && heading.sqrMagnitude > 0.01f)
             {
                 float approach = Vector3.SignedAngle(heading.normalized, firstLeg.normalized, Vector3.up);
-                float dist0 = Vector3.Distance(player.position, routePoints[1]);
+                float dist0 = Vector3.Distance(player.position, routePoints[0]);
                 if (Mathf.Abs(approach) >= turnAngleThreshold && dist0 <= turnDetectionDistance)
                 {
-                    activeTurnIndex = 1;
-                    activeTurnPosition = routePoints[1];
+                    activeTurnIndex = 0;
+                    activeTurnPosition = routePoints[0];
                     if (turnArrow != null) turnArrow.gameObject.SetActive(true);
                     return;
                 }
