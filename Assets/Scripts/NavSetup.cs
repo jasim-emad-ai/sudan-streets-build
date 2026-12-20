@@ -222,14 +222,16 @@ public class NavSetup : MonoBehaviour
 
     static Mesh ConeMesh(float radius, float height, int segments)
     {
+        // tip along +Z, not +Y: RouteGuidance aims the arrow with LookRotation(outgoing),
+        // so a cone standing up would read as a spike instead of a turn arrow
         var m = new Mesh();
         var v = new List<Vector3>();
         var t = new List<int>();
-        v.Add(new Vector3(0f, height, 0f));            // tip
+        v.Add(new Vector3(0f, 0f, height));            // tip
         for (int i = 0; i <= segments; i++)
         {
             float a = i * Mathf.PI * 2f / segments;
-            v.Add(new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius));
+            v.Add(new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0f));
         }
         for (int i = 0; i < segments; i++)
         {

@@ -146,22 +146,6 @@ public class RouteGuidance : MonoBehaviour
     {
         activeTurnIndex = -1;
 
-        // temporary: the numbers behind the turn arrow, so the reason it does or does
-        // not show is a measurement and not a guess
-        if (player != null && routeCount >= 2)
-        {
-            Vector3 leg = routePoints[1] - routePoints[0];
-            Vector3 hd = player.forward; hd.y = 0f;
-            leg.y = 0f;
-            float a0 = (leg.sqrMagnitude > 0.01f && hd.sqrMagnitude > 0.01f)
-                ? Vector3.SignedAngle(hd.normalized, leg.normalized, Vector3.up) : -999f;
-            Debug.Log("TURNDBG count=" + routeCount
-                      + " d0=" + Mathf.RoundToInt(Vector3.Distance(player.position, routePoints[0]))
-                      + " d1=" + Mathf.RoundToInt(Vector3.Distance(player.position, routePoints[1]))
-                      + " d2=" + (routeCount > 2 ? Mathf.RoundToInt(Vector3.Distance(player.position, routePoints[2])) : -1)
-                      + " a0=" + Mathf.RoundToInt(a0));
-        }
-
         if (routeCount < 3)
         {
             HideArrow();
