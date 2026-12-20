@@ -40,12 +40,27 @@ public class CarController : MonoBehaviour
         Player = this;
     }
 
+    // test-only driving inputs, set by TestAutopilot
+    public static bool Autopilot;
+    public static float AutoSteer;
+    public static float AutoGas;
+
     void Update()
     {
         float dt = Time.deltaTime;
 
         bool left = false, right = false, gas = false, brake = false;
         PollScreen(ref left, ref right, ref gas, ref brake);
+
+        // a test autopilot drives the car along the route so a headless run can reach a
+        // junction and photograph the turn arrow. Off unless a test turns it on.
+        if (Autopilot)
+        {
+            if (AutoSteer > 0.15f) right = true;
+            else if (AutoSteer < -0.15f) left = true;
+            gas = AutoGas > 0.1f;
+            brake = AutoGas < -0.1f;
+        }
 
         if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A)) left = true;
         if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) right = true;
