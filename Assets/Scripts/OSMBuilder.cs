@@ -1272,6 +1272,7 @@ public static class OSMBuilder
         Debug.Log("OSMSETBACK tight=" + tight + " of " + placed);
 
         StreetProps(root, origin);
+        StreetFill(root, origin);
         ShopSigns(root, origin);
         DiagKitPlaced = placed; DiagKitMerged = placed;
         Debug.Log("OSMKIT placed=" + placed + " (merged later with the rest of the city)");
@@ -1752,6 +1753,118 @@ public static class OSMBuilder
 
     // Street furniture along the pavements: poles and lights at a steady rhythm, and
     // odds and ends between them. Shares the kit material, so it merges with the city.
+    // The street the player drives is never bare: cars parked along the kerb, kiosks
+    // and carts in the gaps between buildings, low walls closing the plots, and trees
+    // where the ground would otherwise be a grey patch.
+    static void StreetFill(Transform parent, Vector3 origin)
+    {
+        var mat = KitMaterial();
+        int placed = 0;
+        int budget = Mathf.Max(60, PerfProfile.Current.maxProps);
+        string[] cars = { "Models/sedan", "Models/van", "Models/taxi", "Models/suv" };
+        string[] trees = { "City/tree-large", "City/tree-small" };
+
+        for (int i = 0; i < roads.Count && placed < budget; i++)
+        {
+            var r = roads[i];
+            if (r.width < 7) continue;
+            float hw = DrawWidth(r) * 0.5f;
+            bool near = false;
+            for (int k = 0; k < r.pts.Length && !near; k++)
+                if ((r.pts[k] - kitCentre).sqrMagnitude < 260f * 260f) near = true;
+            if (!near) continue;
+
+            int side = 1;
+            int step = 0;
+            for (int k = 0; k < r.pts.Length - 1 && placed < budget; k++)
+            {
+                Vector2 a = r.pts[k], b = r.pts[k + 1];
+                Vector2 d = b - a;
+                float len = d.magnitude;
+                if (len < 0.5f) continue;
+                d /= len;
+                var n = new Vector2(-d.y, d.x);
+                for (float t = 3f; t < len && placed < budget; t += 13f)
+                {
+                    Vector2 p = a + d * t + n * side * (hw + 1.1f);
+                    if (NearOtherRoad(p, i, 1.2f)) { side = -side; continue; }
+                    if ((p - kitCentre).sqrMagnitude < 18f * 18f) { side = -side; continue; }
+
+                    // how far the nearest building is: a gap means a plot to fill
+                    float nearest = float.MaxValue;
+                    for (int bi = 0; bi < bldC.Count; bi++)
+                    {
+                        float dx = bldC[bi].x - p.x, dz = bldC[bi].y - p.y;
+                        float dd = dx * dx + dz * dz;
+                        if (dd < nearest) nearest = dd;
+                    }
+                    nearest = Mathf.Sqrt(nearest);
+
+                    float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+                    Vector3 w = new Vector3(p.x + origin.x, 0f, p.y + origin.z);
+                    if (nearest > 16f)
+                    {
+                        // open ground: a kiosk with a fabric roof and a tree beside it
+                        var roof = (step % 2 == 0) ? AwningMat(step) : AwningMat(step + 2);
+                        CityBuilder.Box(parent, "Kiosk", w + Vector3.up * 1.1f, new Vector3(2.6f, 2.2f, 2.2f),
+                                        MatLib.Wall(step), Quaternion.Euler(0f, yaw, 0f));
+                        CityBuilder.Box(parent, "KioskRoof", w + Vector3.up * 2.35f, new Vector3(3.2f, 0.12f, 2.8f),
+                                        roof, Quaternion.Euler(0f, yaw, 0f));
+                        var tr = KitModel(trees[step % trees.Length]);
+                        if (tr != null)
+                        {
+                            var tgo = Object.Instantiate(tr, w + new Vector3(d.x * 4f, 0f, d.y * 4f),
+                                                         Quaternion.Euler(0f, yaw + 35f, 0f), parent);
+                            foreach (var rd in tgo.GetComponentsInChildren<Renderer>())
+                            {
+                                var mats = rd.sharedMaterials;
+                                for (int mi = 0; mi < mats.Length; mi++) mats[mi] = SubMaterial();
+                                rd.sharedMaterials = mats;
+                                rd.shadowCastingMode = ShadowCastingMode.Off;
+                            }
+                            var tb = KitBounds(tgo);
+                            if (tb.size.y > 0.01f)
+                            {
+                                float kk = 6.5f / tb.size.y;
+                                tgo.transform.localScale = new Vector3(kk, kk, kk);
+                                tb = KitBounds(tgo);
+                                tgo.transform.position += new Vector3(0f, -tb.min.y, 0f);
+                            }
+                        }
+                        placed += 2;
+                    }
+                    else
+                    {
+                        // a car parked along the kerb, facing the way the street runs
+                        var car = KitModel(cars[step % cars.Length]);
+                        if (car == null) { side = -side; continue; }
+                        var go = Object.Instantiate(car, w, Quaternion.Euler(0f, yaw + 90f, 0f), parent);
+                        go.name = "parked-" + placed;
+                        foreach (var rd in go.GetComponentsInChildren<Renderer>())
+                        {
+                            var mats = rd.sharedMaterials;
+                            for (int mi = 0; mi < mats.Length; mi++) mats[mi] = mat;
+                            rd.sharedMaterials = mats;
+                            rd.shadowCastingMode = ShadowCastingMode.Off;
+                        }
+                        var bb = KitBounds(go);
+                        if (bb.size.y > 0.01f)
+                        {
+                            float kk = 1.5f / bb.size.y;
+                            go.transform.localScale = new Vector3(kk, kk, kk);
+                            bb = KitBounds(go);
+                            go.transform.position += new Vector3(0f, -bb.min.y, 0f);
+                        }
+                        placed++;
+                    }
+                    step++;
+                    side = -side;
+                }
+            }
+        }
+        Debug.Log("OSMFILL placed=" + placed);
+    }
+
     static void StreetProps(Transform parent, Vector3 origin)
     {
         var mat = KitMaterial();
