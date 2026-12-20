@@ -22,107 +22,96 @@ public static class LandmarkBuilder
         go.transform.localScale = new Vector3(rx * 2f, h * 0.5f, rz * 2f);
     }
 
-    // ---------- the oval banded glass tower ----------
+    // ---------- Burj Al Fateh (the Corinthia) ----------
+    // Real figures, from the Skyscraper Center: 21 floors, about 81 m tall. The tower
+    // is one smooth oval drum of glass with a floor line at every storey, standing on
+    // a wide podium on the Blue Nile bank. The old model stacked separate rings, which
+    // read as a spiral rather than a building.
+    const float FatehPodium = 11f;
+    const float FatehH = 70f;          // tower body above the podium: 11 + 70 = 81 m
+    const float FatehR = 18f;          // long radius at the base
+    const float FatehZS = 0.62f;       // narrow axis / long axis: a real oval, not a drum
+    const int FatehFloors = 21;
+    const int FatehSeg = 28;
 
-    const float TowerH = 92f;
-    const float TowerR = 19f;
-    const float TowerZS = 0.80f;   // oval footprint: narrower front to back
-
-    static float Egg(float t)
+    static float FatehRadius(float t)
     {
-        return Mathf.Sin(Mathf.PI * (0.12f + 0.78f * t));
+        // a slight taper with a gentle waist: the real silhouette is widest just above
+        // the podium and narrows towards the crown
+        return Mathf.Lerp(1.0f, 0.74f, Mathf.Pow(t, 0.85f)) * (1f + 0.05f * Mathf.Sin(t * Mathf.PI));
     }
 
     public static void FatehTower(Transform p, Vector3 c)
     {
-        var root2 = new GameObject("FatehTower");
-        root2.transform.SetParent(p, false);
-        root2.transform.position = c;
-        var t = root2.transform;
+        var root = new GameObject("FatehTower");
+        root.transform.SetParent(p, false);
+        root.transform.position = c;
+        var t = root.transform;
 
         var cream = MatLib.Cream;
-        var teal = MatLib.TealGlass;
-        var darkGlass = MatLib.Glass;
+        var glass = MatLib.TealGlass;
 
-        // podium: wide low base with dark blue glass and a white curved skirt
-        CityBuilder.Box(t, "Podium", c + new Vector3(0f, 6f, 0f), new Vector3(50f, 12f, 40f), darkGlass);
-        Ellipse(t, "Skirt", c + new Vector3(0f, 1.6f, 0f), 30f, 25f, 3.2f, cream);
-        Ellipse(t, "PodiumCap", c + new Vector3(0f, 12.2f, 0f), 26f, 21f, 1.2f, cream);
+        // podium: a wide low base with a white skirt, as the real one has
+        CityBuilder.Box(t, "Podium", c + new Vector3(0f, FatehPodium * 0.5f, 0f),
+                        new Vector3(58f, FatehPodium, 44f), MatLib.Dark);
+        Ellipse(t, "Skirt", c + new Vector3(0f, 1.4f, 0f), 34f, 27f, 2.8f, cream);
+        Ellipse(t, "PodiumCap", c + new Vector3(0f, FatehPodium, 0f), 30f, 23f, 1.1f, cream);
 
-        // the egg: 15 banded storeys, cream parapet ring then teal glass strip
-        const int N = 15;
-        for (int i = 0; i < N; i++)
+        // the glass drum: one lofted skin from the podium to the crown
+        var v = new System.Collections.Generic.List<Vector3>();
+        var tris = new System.Collections.Generic.List<int>();
+        var uvs = new System.Collections.Generic.List<Vector2>();
+        for (int i = 0; i <= FatehFloors; i++)
         {
-            float t0 = (float)i / N;
-            float t1 = (float)(i + 1) / N;
-            float y0 = 12f + t0 * TowerH;
-            float y1 = 12f + t1 * TowerH;
-            float rm = Egg((t0 + t1) * 0.5f) * TowerR;
+            float f = (float)i / FatehFloors;
+            float y = FatehPodium + f * FatehH;
+            float r = FatehRadius(f) * FatehR;
+            for (int k = 0; k <= FatehSeg; k++)
+            {
+                float a = k * Mathf.PI * 2f / FatehSeg;
+                v.Add(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r * FatehZS));
+                uvs.Add(new Vector2(k / (float)FatehSeg, f));
+            }
+        }
+        int row = FatehSeg + 1;
+        for (int i = 0; i < FatehFloors; i++)
+            for (int k = 0; k < FatehSeg; k++)
+            {
+                int a0 = i * row + k, b0 = a0 + 1, a1 = a0 + row, b1 = a1 + 1;
+                tris.Add(a0); tris.Add(a1); tris.Add(b0);
+                tris.Add(b0); tris.Add(a1); tris.Add(b1);
+            }
+        var mesh = new Mesh();
+        mesh.SetVertices(v);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        var bodyGo = new GameObject("Glass");
+        bodyGo.transform.SetParent(t, false);
+        bodyGo.transform.position = c;
+        bodyGo.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = bodyGo.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = glass;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            Ellipse(t, "GlassBand", new Vector3(c.x, (y0 + y1) * 0.5f, c.z),
-                rm * 0.97f, rm * 0.97f * TowerZS, (y1 - y0) * 0.70f, teal);
-            Ellipse(t, "Parapet", new Vector3(c.x, y1 - (y1 - y0) * 0.15f, c.z),
-                rm * 1.02f, rm * 1.02f * TowerZS, (y1 - y0) * 0.30f, cream);
-
-            // dark recessed vertical slot on the front face, following the curve
-            CityBuilder.Box(t, "Slot", new Vector3(c.x, (y0 + y1) * 0.5f, c.z + rm * TowerZS * 0.95f),
-                new Vector3(2.4f, (y1 - y0) * 0.85f, 1.4f), darkGlass);
+        // a thin white floor line at every storey, so the drum reads as 21 floors
+        for (int i = 1; i <= FatehFloors; i++)
+        {
+            float f = (float)i / FatehFloors;
+            float y = FatehPodium + f * FatehH;
+            float r = FatehRadius(f) * FatehR;
+            Ellipse(t, "Floor", new Vector3(c.x, y, c.z), r * 1.01f, r * 1.01f * FatehZS, 0.34f, cream);
         }
 
-        // crown: dark glazed drum, white cap, finial
-        float topY = 12f + TowerH;
-        float rt = Egg(1f) * TowerR;
-        Ellipse(t, "CrownGlass", new Vector3(c.x, topY + 3f, c.z), rt * 1.02f, rt * 1.02f * TowerZS, 6f, darkGlass);
-        var cap = CityBuilder.MeshObj(t, "Cap", MeshUtil.Dome(rt * 1.05f, 6.5f, 24, 6),
-            new Vector3(c.x, topY + 6f, c.z), cream, Quaternion.identity);
-        cap.transform.localScale = new Vector3(1f, 1f, TowerZS);
-        Ellipse(t, "Finial", new Vector3(c.x, topY + 13f, c.z), 0.7f, 0.7f, 3.5f, cream);
+        // crown: a white rim over the top, and the plant room inside it
+        float topR = FatehRadius(1f) * FatehR;
+        Ellipse(t, "Crown", c + new Vector3(0f, FatehPodium + FatehH, 0f), topR * 1.04f, topR * 1.04f * FatehZS, 1.6f, cream);
+        Ellipse(t, "Plant", c + new Vector3(0f, FatehPodium + FatehH + 2.2f, 0f), topR * 0.72f, topR * 0.72f * FatehZS, 2.4f, cream);
 
-        // white crescent hall wrapping the podium
-        float cr = 38f;
-        for (int i = 0; i < 15; i++)
-        {
-            float a = Mathf.Lerp(200f, 340f, i / 14f) * Mathf.Deg2Rad;
-            var pos = c + new Vector3(Mathf.Cos(a) * cr, 5.5f, Mathf.Sin(a) * cr);
-            var rot = Quaternion.Euler(0f, -Mathf.Rad2Deg * a + 90f, 0f);
-            CityBuilder.Box(t, "Crescent", pos, new Vector3(4.2f, 11f, 15f), cream, rot);
-        }
-
-        // circular ribbed hall beside the tower
-        var drum = c + new Vector3(-52f, 0f, 6f);
-        Ellipse(t, "DrumHall", drum + new Vector3(0f, 5f, 0f), 13f, 13f, 10f, MatLib.Concrete);
-        Ellipse(t, "DrumRoof", drum + new Vector3(0f, 10.4f, 0f), 14f, 14f, 1.2f, cream);
-        for (int i = 0; i < 24; i++)
-        {
-            float a = i / 24f * Mathf.PI * 2f;
-            var lo = drum + new Vector3(Mathf.Cos(a) * 13.2f, 0.4f, Mathf.Sin(a) * 13.2f);
-            var hi = drum + new Vector3(Mathf.Cos(a) * 13.2f, 9.6f, Mathf.Sin(a) * 13.2f);
-            Strut(t, "Rib", lo, hi, 0.7f, cream);
-        }
-
-        // roundabout in front of the tower, with a planted centre
-        var ra = c + new Vector3(0f, 0f, 58f);
-        Ellipse(t, "RoundKerb", ra + new Vector3(0f, 0.15f, 0f), 17f, 17f, 0.3f, MatLib.Concrete);
-        Ellipse(t, "RoundGarden", ra + new Vector3(0f, 0.35f, 0f), 15f, 15f, 0.4f, MatLib.Greenery);
-        Ellipse(t, "Pool", ra + new Vector3(9f, 0.4f, 0f), 3.5f, 3.5f, 0.5f, MatLib.Water);
-        for (int i = 0; i < 10; i++)
-        {
-            float a = i / 10f * Mathf.PI * 2f;
-            CityBuilder.Palm(ra + new Vector3(Mathf.Cos(a) * 12f, 0.4f, Mathf.Sin(a) * 12f), Random.Range(0.8f, 1.1f));
-        }
-
-        // low white porticoed hall on the far side of the roundabout
-        var hall = c + new Vector3(0f, 0f, -56f);
-        CityBuilder.Box(t, "Hall", hall + new Vector3(0f, 5f, 0f), new Vector3(34f, 10f, 20f), cream);
-        CityBuilder.Box(t, "HallRoof", hall + new Vector3(0f, 10.6f, 0f), new Vector3(38f, 1.2f, 24f), cream);
-        for (int i = 0; i < 8; i++)
-        {
-            float x = -14f + i * 4f;
-            Ellipse(t, "Column", hall + new Vector3(x, 5f, 9.6f), 0.5f, 0.5f, 10f, MatLib.White);
-        }
+        // the entrance canopy on the river side
+        CityBuilder.Box(t, "Canopy", c + new Vector3(0f, 5.2f, 24f), new Vector3(26f, 0.5f, 9f), cream);
     }
-
-    // ---------- riverside institutional complex ----------
 
     public static void RiversideComplex(Transform p, Vector3 c)
     {

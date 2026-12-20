@@ -123,12 +123,15 @@ public static class OSMBuilder
         var groundMat = new Material(MatLib.Ground);
         // compacted earth with grit and tyre marks, not a flat desert: the ground between
         // the asphalt and the buildings is most of what the eye sees from the car
-        var gtex = ProcTex.Noise(256, new Color(0.34f, 0.29f, 0.23f), new Color(0.63f, 0.57f, 0.47f), 12f, 11, 1.5f);
+        // Khartoum is a city at the meeting of the two Niles, not open desert: the
+        // ground between the asphalt and the buildings is packed earth and grit in the
+        // city's own grey-brown, and the sand stays at the far edge of the map
+        var gtex = ProcTex.Noise(256, new Color(0.31f, 0.29f, 0.26f), new Color(0.50f, 0.48f, 0.43f), 12f, 11, 1.5f);
         gtex.wrapMode = TextureWrapMode.Repeat;
         gtex.filterMode = FilterMode.Bilinear;
         groundMat.mainTexture = gtex;
         groundMat.mainTextureScale = new Vector2(120f, 120f);
-        groundMat.color = new Color(0.98f, 0.94f, 0.86f);
+        groundMat.color = new Color(0.86f, 0.85f, 0.80f);
         groundMat.renderQueue = 1990;
         var ground = CityBuilder.Box(g.transform, "OSMGround", origin + new Vector3(0f, -0.95f, 0f),
             new Vector3(3200f, 1.2f, 3200f), groundMat);
@@ -158,6 +161,7 @@ public static class OSMBuilder
         // the street network is complete now, so the junction, the landmark and the
         // market can query it (NearestRoadPoint refuses to answer before this)
         ready = true;
+        Water(g.transform, origin);
         Markings(g.transform, origin);
         JunctionDressing(g.transform, origin);
         Landmarks(g.transform, origin);
@@ -1303,6 +1307,100 @@ public static class OSMBuilder
 
     // Painted markings: a broken centre line down every street near the spawn. Bare
     // asphalt was most of what the junction in front of the car was made of.
+    // The Blue Nile, the White Nile and Tuti island between them, from a water mask
+    // read off the OpenStreetMap tiles at zoom 15: the real course, not a drawn band.
+    // Data (c) OpenStreetMap contributors, ODbL 1.0.
+    static byte[] waterMask;
+    static float waterCell = 16f, waterHalf = 1800f;
+    static int waterN = 225;
+
+    // Is this local point (metres from the confluence) in the river?
+    public static bool IsWaterLocal(float x, float z)
+    {
+        if (waterMask == null) return false;
+        int gx = Mathf.FloorToInt((x + waterHalf) / waterCell);
+        int gz = Mathf.FloorToInt((z + waterHalf) / waterCell);
+        if (gx < 0 || gz < 0 || gx >= waterN || gz >= waterN) return false;
+        return waterMask[gz * waterN + gx] != 0;
+    }
+
+    static void Water(Transform parent, Vector3 origin)
+    {
+        var ta = Resources.Load<TextAsset>("water");
+        if (ta == null) { Debug.LogWarning("OSMWATER water.txt missing"); return; }
+
+        const float cell = 16f, half = 1800f;
+        const int n = 225;
+        waterMask = new byte[n * n];
+        waterCell = cell; waterHalf = half; waterN = n;
+        var wv = new List<Vector3>(); var wt = new List<int>(); var wu = new List<Vector2>();
+        var bv = new List<Vector3>(); var bt = new List<int>(); var bu = new List<Vector2>();
+        int runs = 0;
+        var lines = ta.text.Split('\n');
+        for (int li = 0; li < lines.Length; li++)
+        {
+            var ln = lines[li].Trim();
+            if (ln.Length == 0 || ln[0] == '#') continue;
+            var parts = ln.Split(' ');
+            if (parts.Length < 2) continue;
+            int row;
+            if (!int.TryParse(parts[0], out row)) continue;
+            if (row < 0 || row >= n) continue;
+            float z0 = -half + row * cell;
+            for (int k = 1; k < parts.Length; k++)
+            {
+                var ab = parts[k].Split(':');
+                if (ab.Length != 2) continue;
+                int start, len;
+                if (!int.TryParse(ab[0], out start) || !int.TryParse(ab[1], out len)) continue;
+                float x0 = -half + start * cell;
+                float x1 = x0 + len * cell;
+                for (int wx = start; wx < start + len && wx < n; wx++) waterMask[row * n + wx] = 1;
+
+                // the water itself, one quad per run of cells in the row
+                int i0 = wv.Count;
+                wv.Add(new Vector3(x0, -0.30f, z0));
+                wv.Add(new Vector3(x1, -0.30f, z0));
+                wv.Add(new Vector3(x1, -0.30f, z0 + cell));
+                wv.Add(new Vector3(x0, -0.30f, z0 + cell));
+                wu.Add(new Vector2(0f, 0f)); wu.Add(new Vector2(len * 0.25f, 0f));
+                wu.Add(new Vector2(len * 0.25f, 0.25f)); wu.Add(new Vector2(0f, 0.25f));
+                wt.Add(i0); wt.Add(i0 + 2); wt.Add(i0 + 1);
+                wt.Add(i0); wt.Add(i0 + 3); wt.Add(i0 + 2);
+
+                // a band of riverside greenery along both banks: the Nile through
+                // Khartoum is lined with trees, not bare earth
+                for (int side = 0; side < 2; side++)
+                {
+                    float za = side == 0 ? z0 - 7f : z0 + cell;
+                    int j0 = bv.Count;
+                    bv.Add(new Vector3(x0, -0.34f, za));
+                    bv.Add(new Vector3(x1, -0.34f, za));
+                    bv.Add(new Vector3(x1, -0.34f, za + 7f));
+                    bv.Add(new Vector3(x0, -0.34f, za + 7f));
+                    bu.Add(new Vector2(0f, 0f)); bu.Add(new Vector2(len * 0.25f, 0f));
+                    bu.Add(new Vector2(len * 0.25f, 0.25f)); bu.Add(new Vector2(0f, 0.25f));
+                    bt.Add(j0); bt.Add(j0 + 2); bt.Add(j0 + 1);
+                    bt.Add(j0); bt.Add(j0 + 3); bt.Add(j0 + 2);
+                }
+                runs++;
+            }
+        }
+
+        var wm = new Material(MatLib.Water);
+        wm.color = new Color(0.24f, 0.45f, 0.52f);
+        wm.SetFloat("_Glossiness", 0.55f);
+        wm.renderQueue = 1995;
+        MeshObj(parent, "OSMWater", wv, wt, wu, wm, ShadowCastingMode.Off);
+
+        var gm = new Material(MatLib.Greenery);
+        gm.color = new Color(0.30f, 0.42f, 0.24f);
+        gm.renderQueue = 1996;
+        MeshObj(parent, "OSMBanks", bv, bt, bu, gm, ShadowCastingMode.Off);
+
+        Debug.Log("OSMWATER runs=" + runs + " waterVerts=" + wv.Count + " bankVerts=" + bv.Count);
+    }
+
     static void Markings(Transform parent, Vector3 origin)
     {
         var v = new List<Vector3>(); var t = new List<int>(); var uv = new List<Vector2>();
@@ -1461,8 +1559,11 @@ public static class OSMBuilder
     {
         Vector2 at, dir;
         if (!SpawnDir(out at, out dir)) { Debug.Log("OSMLANDMARK none: no spawn street"); return; }
-        Vector2 side = new Vector2(-dir.y, dir.x);
-        Vector2 spot = at + dir * 190f + side * 26f;
+        // Burj Al Fateh stands on the south bank of the Blue Nile at the confluence,
+        // next to the Friendship Hall, with Tuti island and its bridge across the water.
+        // Walk out from the confluence until the spot is on land, not in the river.
+        Vector2 spot = new Vector2(-300f, -120f);
+        for (int step = 0; step < 40 && IsWaterLocal(spot.x, spot.y); step++) spot += new Vector2(0f, -25f);
         Vector3 w = origin + new Vector3(spot.x, 0f, spot.y);
         LandmarkBuilder.FatehTower(parent, w);
         Debug.Log("OSMLANDMARK tower at " + Mathf.RoundToInt(w.x) + "," + Mathf.RoundToInt(w.z)
