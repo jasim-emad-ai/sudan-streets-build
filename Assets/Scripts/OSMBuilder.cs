@@ -187,6 +187,7 @@ public static class OSMBuilder
         Water(g.transform, origin);
         BankTrees(g.transform, origin);
         Markings(g.transform, origin);
+        Bridges(g.transform, origin);
         JunctionDressing(g.transform, origin);
         Landmarks(g.transform, origin);
         Market(g.transform, origin);
@@ -1009,6 +1010,19 @@ public static class OSMBuilder
 
                 if (kitUsed && (centre - kitCentre).sqrMagnitude < KitRadius * KitRadius) continue;
 
+                // a warehouse-sized slab on the river bank reads as a wall, not a
+                // riverside: skip the biggest footprints that sit on the water
+                float span = 0f;
+                for (int k = 0; k < p.Length; k++)
+                    span = Mathf.Max(span, (p[(k + 1) % p.Length] - p[k]).magnitude);
+                if (span > 40f)
+                {
+                    bool shore = IsWaterLocal(centre.x + 25f, centre.y) || IsWaterLocal(centre.x - 25f, centre.y)
+                              || IsWaterLocal(centre.x, centre.y + 25f) || IsWaterLocal(centre.x, centre.y - 25f)
+                              || IsWaterLocal(centre.x, centre.y);
+                    if (shore) continue;
+                }
+
                 int cv = verts.Count;
                 verts.Add(new Vector3(centre.x, h, centre.y));
                 uvs.Add(new Vector2(0.5f, 0.5f));
@@ -1543,6 +1557,46 @@ public static class OSMBuilder
         MeshObj(parent, "OSMShore", sv, st2, su, sm, ShadowCastingMode.Off);
 
         Debug.Log("OSMWATER runs=" + runs + " waterVerts=" + wv.Count + " bankVerts=" + bv.Count);
+    }
+
+
+    // Roads that cross the Nile get a bridge: a raised deck with railings over the
+    // water, so the street runs above the river instead of the river through the street.
+    static void Bridges(Transform parent, Vector3 origin)
+    {
+        if (waterMask == null) return;
+        int built = 0;
+        for (int i = 0; i < roads.Count; i++)
+        {
+            var r = roads[i];
+            var p = r.pts;
+            if (p.Length < 2) continue;
+            float hw = DrawWidth(r) * 0.5f;
+            for (int k = 0; k < p.Length - 1; k++)
+            {
+                Vector2 a = p[k], b = p[k + 1];
+                bool wa = IsWaterLocal(a.x, a.y), wb = IsWaterLocal(b.x, b.y);
+                if (!wa && !wb) continue;
+                float len = (b - a).magnitude;
+                if (len < 2f) continue;
+                Vector2 mid = (a + b) * 0.5f;
+                Vector2 d = (b - a) / len;
+                float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+                Vector3 w = new Vector3(mid.x + origin.x, 0f, mid.y + origin.z);
+                var rot = Quaternion.Euler(0f, yaw, 0f);
+                CityBuilder.Box(parent, "BridgeDeck", w + Vector3.up * 1.35f,
+                                new Vector3(hw * 2f + 3f, 0.7f, len + 1f), MatLib.Concrete, rot);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 off = new Vector3(Mathf.Cos(yaw * Mathf.Deg2Rad), 0f, -Mathf.Sin(yaw * Mathf.Deg2Rad))
+                                  * side * (hw + 1.4f);
+                    CityBuilder.Box(parent, "BridgeRail", w + off + Vector3.up * 2.4f,
+                                    new Vector3(0.25f, 1.1f, len + 1f), MatLib.White, rot);
+                }
+                built++;
+            }
+        }
+        Debug.Log("OSMBRIDGE spans=" + built);
     }
 
     static void Markings(Transform parent, Vector3 origin)
