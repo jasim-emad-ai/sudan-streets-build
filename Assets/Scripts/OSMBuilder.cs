@@ -1512,6 +1512,14 @@ public static class OSMBuilder
                 // river has an edge instead of a cut line against the paving
                 for (int side = 0; side < 2; side++)
                 {
+                    // only where that edge is actually land: drawing it on every row put
+                    // sand stripes through the middle of the river
+                    int nr = side == 0 ? row - 1 : row + 1;
+                    if (nr < 0 || nr >= n) continue;
+                    bool landEdge = true;
+                    for (int wx = start; wx < start + len && wx < n; wx++)
+                        if (waterMask[nr * n + wx] != 0) { landEdge = false; break; }
+                    if (!landEdge) continue;
                     float za = side == 0 ? z0 - 2.2f : z0 + cell;
                     int q0 = sv.Count;
                     sv.Add(new Vector3(x0, -0.18f, za));
