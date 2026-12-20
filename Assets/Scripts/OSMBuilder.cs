@@ -147,7 +147,11 @@ public static class OSMBuilder
         paveMat.mainTexture = ptex;
         paveMat.mainTextureScale = new Vector2(120f, 120f);
         paveMat.renderQueue = 1992;
-        var pave = CityBuilder.Cyl(g.transform, "OSMPaving", origin + new Vector3(0f, -0.30f, 0f), 1050f, 0.1f, paveMat);
+        // the paving covers the whole play area, the tower bank and both riversides, not
+        // a circle around the city centre: bare earth inside the map was the first thing
+        // Jasim rejected, and it must not come back around the landmark
+        var pave = CityBuilder.Box(g.transform, "OSMPaving", origin + new Vector3(0f, -0.30f, 0f),
+                                   new Vector3(2950f, 0.1f, 2950f), paveMat);
         pave.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
         BuildRoadMask();
@@ -1905,7 +1909,7 @@ public static class OSMBuilder
                 if (!shore) continue;
                 float lx = gx * waterCell - waterHalf + waterCell * 0.5f;
                 float lz = gz * waterCell - waterHalf + waterCell * 0.5f;
-                if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 900f * 900f) continue;
+                if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 2000f * 2000f) continue;
                 if (rnd.Next(0, 100) > 78) continue;
                 // every fourth shore slot is a house rather than a tree, so the bank has
                 // buildings down to the water the way the real riverside does
