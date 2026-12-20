@@ -259,9 +259,13 @@ public class RouteGuidance : MonoBehaviour
 
         direction.Normalize();
 
+        // keep the arrow between the car and the turn: with the turn only a few metres
+        // ahead, an eight metre setback puts it behind the car, out of sight
+        float setback = Mathf.Min(arrowDistanceBeforeTurn, distance * 0.5f);
+
         Vector3 position =
             activeTurnPosition -
-            direction * arrowDistanceBeforeTurn;
+            direction * setback;
 
         position.y += arrowHeight;
 
