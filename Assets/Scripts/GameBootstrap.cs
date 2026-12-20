@@ -155,6 +155,14 @@ public class GameBootstrap : MonoBehaviour
                     {
                         Vector3 cand = tw + d2 * r;
                         if (OSMBuilder.IsWaterWorld(cand)) continue;
+                        // an open line of sight to the tower: no building within 60 m
+                        // of the camera in that direction, or the shot is a wall
+                        bool open = true;
+                        Vector3 toT = tw - cand; toT.y = 0f;
+                        Vector3 st = toT.normalized;
+                        for (float m = 6f; m <= 60f && open; m += 6f)
+                            if (OSMBuilder.Blocked(cand + st * m + Vector3.up * 1.6f)) open = false;
+                        if (!open) continue;
                         bool wn = false;
                         for (int a3 = 0; a3 < 16 && !wn; a3++)
                         {

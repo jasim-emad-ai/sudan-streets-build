@@ -137,6 +137,19 @@ public static class OSMBuilder
             new Vector3(3200f, 1.2f, 3200f), groundMat);
         ground.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
+        // inside the city the ground is paved, not bare earth: asphalt and pavement
+        // under the streets out to the ring road, with the earth kept for the edge of
+        // the map, where the city really does give way to open ground
+        var paveMat = new Material(MatLib.Asphalt);
+        var ptex = ProcTex.Asphalt(256, 5);
+        ptex.wrapMode = TextureWrapMode.Repeat;
+        ptex.filterMode = FilterMode.Bilinear;
+        paveMat.mainTexture = ptex;
+        paveMat.mainTextureScale = new Vector2(120f, 120f);
+        paveMat.renderQueue = 1992;
+        var pave = CityBuilder.Cyl(g.transform, "OSMPaving", origin + new Vector3(0f, -0.30f, 0f), 1050f, 0.1f, paveMat);
+        pave.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+
         BuildRoadMask();
         Roads(g.transform, origin);
         // every road vertex, in world space, so missions can put a marker on the street
