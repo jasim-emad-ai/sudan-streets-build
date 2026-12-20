@@ -396,6 +396,15 @@ public class NavSetup : MonoBehaviour
 
         // the moving target is what the whole system points at
         gameObject.AddComponent<NavBinder>().Init(this, car, missions);
+
+        // ?turn=1: a test autopilot drives the route so a headless run can reach the
+        // junction and photograph the turn arrow
+        if (Application.absoluteURL != null && Application.absoluteURL.Contains("turn=1"))
+        {
+            var ap = gameObject.AddComponent<TestAutopilot>();
+            ap.car = car;
+            ap.route = line;
+        }
     }
 
     static void Stretch(RectTransform rt)
