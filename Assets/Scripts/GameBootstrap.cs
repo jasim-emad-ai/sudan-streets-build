@@ -141,26 +141,36 @@ public class GameBootstrap : MonoBehaviour
             for (; across < 1200f; across += 10f)
                 if (!OSMBuilder.IsWaterWorld(tw + dir * across)) break;
             Vector3 pos = tw + dir * (across + 14f);
-            // the far bank is often 600-700 m off, which makes the tower a speck. Prefer
-            // a riverside spot about 250 m along the same bank, where the water and the
-            // tower are both in frame at a size a person would actually see.
-            for (int sgn = -1; sgn <= 1 && across > 300f; sgn += 2)
+            // the far bank is often 600-700 m off, which makes the tower a speck. Look
+            // around the tower at 220-320 m for a spot on land that still has water in
+            // sight, and stand there instead.
+            if (across > 320f)
             {
-                Vector3 side = new Vector3(dir.z * sgn, 0f, -dir.x * sgn);
-                Vector3 cand = tw + side * 250f;
-                if (OSMBuilder.IsWaterWorld(cand)) continue;
-                bool waterNear = false;
-                for (int a2 = 0; a2 < 24 && !waterNear; a2++)
+                float bestScore = float.MaxValue;
+                Vector3 bestPos = pos;
+                for (int a2 = 0; a2 < 32; a2++)
                 {
-                    Vector3 d2 = new Vector3(Mathf.Cos(a2 * Mathf.PI / 12f), 0f, Mathf.Sin(a2 * Mathf.PI / 12f));
-                    for (float d = 10f; d < 150f; d += 10f)
-                        if (OSMBuilder.IsWaterWorld(cand + d2 * d)) { waterNear = true; break; }
+                    Vector3 d2 = new Vector3(Mathf.Cos(a2 * Mathf.PI / 16f), 0f, Mathf.Sin(a2 * Mathf.PI / 16f));
+                    for (float r = 220f; r <= 320f; r += 25f)
+                    {
+                        Vector3 cand = tw + d2 * r;
+                        if (OSMBuilder.IsWaterWorld(cand)) continue;
+                        bool wn = false;
+                        for (int a3 = 0; a3 < 16 && !wn; a3++)
+                        {
+                            Vector3 d3 = new Vector3(Mathf.Cos(a3 * Mathf.PI / 8f), 0f, Mathf.Sin(a3 * Mathf.PI / 8f));
+                            for (float dd = 10f; dd < 120f; dd += 10f)
+                                if (OSMBuilder.IsWaterWorld(cand + d3 * dd)) { wn = true; break; }
+                        }
+                        if (!wn) continue;
+                        float score = Mathf.Abs(r - 250f);
+                        if (score < bestScore) { bestScore = score; bestPos = cand; }
+                    }
                 }
-                if (!waterNear) continue;
-                pos = cand;
-                break;
+                pos = bestPos;
+                Debug.Log("SPAWN bank riverside at " + Mathf.RoundToInt(pos.x) + "," + Mathf.RoundToInt(pos.z)
+                          + " dist " + Mathf.RoundToInt((pos - tw).magnitude));
             }
-            spawnPos = new Vector3(pos.x, 0.3f, pos.z);
             Vector3 look = tw - spawnPos; look.y = 0f;
             spawnRot = Quaternion.LookRotation(look.normalized, Vector3.up);
             Debug.Log("SPAWN bank at " + Mathf.RoundToInt(spawnPos.x) + "," + Mathf.RoundToInt(spawnPos.z)

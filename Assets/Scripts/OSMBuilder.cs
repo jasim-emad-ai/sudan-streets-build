@@ -1834,7 +1834,7 @@ public static class OSMBuilder
                 float lx = gx * waterCell - waterHalf + waterCell * 0.5f;
                 float lz = gz * waterCell - waterHalf + waterCell * 0.5f;
                 if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 900f * 900f) continue;
-                if (rnd.Next(0, 100) > 22) continue;
+                if (rnd.Next(0, 100) > 78) continue;
                 var model = KitModel(trees[placed % trees.Length]);
                 if (model == null) continue;
                 Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 9f, 0f,
