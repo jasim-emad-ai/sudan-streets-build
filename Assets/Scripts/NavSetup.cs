@@ -20,6 +20,7 @@ public class NavSetup : MonoBehaviour
     public FullMapController fullMap;
     public Transform navTarget;
     public RenderTexture mapTexture;
+    LineRenderer routeLine;
 
     CarController car;
     MissionRunner missions;
@@ -113,6 +114,7 @@ public class NavSetup : MonoBehaviour
         var routeGo = new GameObject("RouteSystem");
         routeGo.transform.SetParent(roadRoot.transform, false);
         var line = routeGo.AddComponent<LineRenderer>();
+        routeLine = line;
         line.sharedMaterial = Unlit(new Color(0.15f, 0.85f, 1f), true);
         line.useWorldSpace = true;
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -403,7 +405,7 @@ public class NavSetup : MonoBehaviour
         {
             var ap = gameObject.AddComponent<TestAutopilot>();
             ap.car = car;
-            ap.route = line;
+            ap.route = routeLine;
         }
     }
 
