@@ -109,6 +109,18 @@ public class GameBootstrap : MonoBehaviour
             spawnPos = new Vector3(sp.x, sp.y + 0.02f, sp.z);
             spawnRot = sr;
         }
+        // verification spawn: ?spot=nile puts the car on the bank facing Burj Al Fateh
+        if (Application.absoluteURL != null && Application.absoluteURL.Contains("spot=nile"))
+        {
+            Vector3 tw = OSMBuilder.TowerWorld;
+            Vector3 away = new Vector3(tw.x + 70f, 0f, tw.z + 70f);
+            for (int k = 0; k < 40 && OSMBuilder.IsWaterWorld(away); k++) away += new Vector3(14f, 0f, 14f);
+            spawnPos = new Vector3(away.x, 0.3f, away.z);
+            Vector3 look = tw - spawnPos; look.y = 0f;
+            spawnRot = Quaternion.LookRotation(look.normalized, Vector3.up);
+            Debug.Log("SPAWN nile test at " + Mathf.RoundToInt(spawnPos.x) + "," + Mathf.RoundToInt(spawnPos.z)
+                      + " tower " + Mathf.RoundToInt(tw.x) + "," + Mathf.RoundToInt(tw.z));
+        }
         OSMBuilder.DebugAt(spawnPos);
         OSMBuilder.Diag = "roads " + OSMBuilder.DiagRoads + " bld " + OSMBuilder.DiagBuildings +
                           " kit " + OSMBuilder.DiagKitPlaced + "/" + OSMBuilder.DiagKitMerged +

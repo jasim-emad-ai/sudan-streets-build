@@ -1311,6 +1311,8 @@ public static class OSMBuilder
     // The Blue Nile, the White Nile and Tuti island between them, from a water mask
     // read off the OpenStreetMap tiles at zoom 15: the real course, not a drawn band.
     // Data (c) OpenStreetMap contributors, ODbL 1.0.
+    public static Vector3 TowerWorld;   // where Burj Al Fateh was placed
+
     static byte[] waterMask;
     static float waterCell = 16f, waterHalf = 1800f;
     static int waterN = 225;
@@ -1323,6 +1325,11 @@ public static class OSMBuilder
         int gz = Mathf.FloorToInt((z + waterHalf) / waterCell);
         if (gx < 0 || gz < 0 || gx >= waterN || gz >= waterN) return false;
         return waterMask[gz * waterN + gx] != 0;
+    }
+
+    public static bool IsWaterWorld(Vector3 w)
+    {
+        return IsWaterLocal(w.x - originW.x, w.z - originW.z);
     }
 
     static void Water(Transform parent, Vector3 origin)
@@ -1567,6 +1574,7 @@ public static class OSMBuilder
         for (int step = 0; step < 40 && IsWaterLocal(spot.x, spot.y); step++) spot += new Vector2(0f, -25f);
         Vector3 w = origin + new Vector3(spot.x, 0f, spot.y);
         LandmarkBuilder.FatehTower(parent, w);
+        TowerWorld = w;
         Debug.Log("OSMLANDMARK tower at " + Mathf.RoundToInt(w.x) + "," + Mathf.RoundToInt(w.z)
                   + " spawnBearing=" + Mathf.RoundToInt(Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg));
     }
