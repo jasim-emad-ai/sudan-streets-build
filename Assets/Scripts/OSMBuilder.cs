@@ -162,6 +162,7 @@ public static class OSMBuilder
         // market can query it (NearestRoadPoint refuses to answer before this)
         ready = true;
         Water(g.transform, origin);
+        BankTrees(g.transform, origin);
         Markings(g.transform, origin);
         JunctionDressing(g.transform, origin);
         Landmarks(g.transform, origin);
@@ -865,9 +866,9 @@ public static class OSMBuilder
         t.Add(i0 + 2); t.Add(i0 + 3); t.Add(i0);
     }
 
-    static void MeshObj(Transform parent, string name, List<Vector3> v, List<int> t, List<Vector2> uv, Material mat, ShadowCastingMode shadows)
+    static GameObject MeshObj(Transform parent, string name, List<Vector3> v, List<int> t, List<Vector2> uv, Material mat, ShadowCastingMode shadows)
     {
-        if (v.Count == 0) return;
+        if (v.Count == 0) return null;
         var m = new Mesh();
         m.indexFormat = IndexFormat.UInt32;
         m.vertices = v.ToArray();
@@ -882,6 +883,7 @@ public static class OSMBuilder
         mr.sharedMaterial = mat;
         mr.shadowCastingMode = shadows;
         Debug.Log("OSMMESH " + name + " verts=" + v.Count + " boundsCenter=" + m.bounds.center + " size=" + m.bounds.size + " y0=" + (v.Count > 0 ? v[0].y : 0f));
+        return go;
     }
 
     static void Buildings(Transform parent, Vector3 origin)
@@ -1371,8 +1373,11 @@ public static class OSMBuilder
                 wv.Add(new Vector3(x1, -0.30f, z0));
                 wv.Add(new Vector3(x1, -0.30f, z0 + cell));
                 wv.Add(new Vector3(x0, -0.30f, z0 + cell));
-                wu.Add(new Vector2(0f, 0f)); wu.Add(new Vector2(len * 0.25f, 0f));
-                wu.Add(new Vector2(len * 0.25f, 0.25f)); wu.Add(new Vector2(0f, 0.25f));
+                // world-space UVs, so the ripple texture runs on across every quad and
+                // the water has no visible tile seams
+                float uA = x0 * 0.055f, uB = x1 * 0.055f, vA = z0 * 0.055f, vB = (z0 + cell) * 0.055f;
+                wu.Add(new Vector2(uA, vA)); wu.Add(new Vector2(uB, vA));
+                wu.Add(new Vector2(uB, vB)); wu.Add(new Vector2(uA, vB));
                 wt.Add(i0); wt.Add(i0 + 2); wt.Add(i0 + 1);
                 wt.Add(i0); wt.Add(i0 + 3); wt.Add(i0 + 2);
 
@@ -1396,10 +1401,18 @@ public static class OSMBuilder
         }
 
         var wm = new Material(MatLib.Water);
-        wm.color = new Color(0.24f, 0.45f, 0.52f);
-        wm.SetFloat("_Glossiness", 0.55f);
+        // the Nile through Khartoum is green-grey, not turquoise, and it catches the sky
+        wm.color = new Color(0.30f, 0.36f, 0.33f);
+        var ripple = ProcTex.Water(256, 11);
+        ripple.wrapMode = TextureWrapMode.Repeat;
+        ripple.filterMode = FilterMode.Bilinear;
+        wm.mainTexture = ripple;
+        wm.mainTextureScale = new Vector2(1f, 1f);
+        wm.SetFloat("_Glossiness", 0.82f);
+        wm.SetFloat("_Metallic", 0.25f);
         wm.renderQueue = 1995;
-        MeshObj(parent, "OSMWater", wv, wt, wu, wm, ShadowCastingMode.Off);
+        var waterGo = MeshObj(parent, "OSMWater", wv, wt, wu, wm, ShadowCastingMode.Off);
+        if (waterGo != null) waterGo.AddComponent<WaterFlow>();
 
         var gm = new Material(MatLib.Greenery);
         gm.color = new Color(0.30f, 0.42f, 0.24f);
@@ -1800,6 +1813,55 @@ public static class OSMBuilder
     // The street the player drives is never bare: cars parked along the kerb, kiosks
     // and carts in the gaps between buildings, low walls closing the plots, and trees
     // where the ground would otherwise be a grey patch.
+
+    // Trees and shrubs along the water, both banks and the island. The bank strip on its
+    // own read as a band of paint; the Nile through Khartoum is thick with green.
+    static void BankTrees(Transform parent, Vector3 origin)
+    {
+        if (waterMask == null) return;
+        var mat = KitMaterial();
+        string[] trees = { "City/tree-large", "City/tree-small" };
+        int placed = 0;
+        int budget = 320;
+        var rnd = new System.Random(4211);
+        for (int gz = 1; gz < waterN - 1 && placed < budget; gz++)
+            for (int gx = 1; gx < waterN - 1 && placed < budget; gx++)
+            {
+                if (waterMask[gz * waterN + gx] != 0) continue;
+                bool shore = waterMask[gz * waterN + gx - 1] != 0 || waterMask[gz * waterN + gx + 1] != 0
+                          || waterMask[(gz - 1) * waterN + gx] != 0 || waterMask[(gz + 1) * waterN + gx] != 0;
+                if (!shore) continue;
+                float lx = gx * waterCell - waterHalf + waterCell * 0.5f;
+                float lz = gz * waterCell - waterHalf + waterCell * 0.5f;
+                if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 900f * 900f) continue;
+                if (rnd.Next(0, 100) > 55) continue;
+                var model = KitModel(trees[placed % trees.Length]);
+                if (model == null) continue;
+                Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 9f, 0f,
+                                        lz + origin.z + (float)(rnd.NextDouble() - 0.5) * 9f);
+                if (IsWaterWorld(w)) continue;
+                var go = Object.Instantiate(model, w, Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f), parent);
+                go.name = "bank-tree-" + placed;
+                foreach (var rd in go.GetComponentsInChildren<Renderer>())
+                {
+                    var mats = rd.sharedMaterials;
+                    for (int mi = 0; mi < mats.Length; mi++) mats[mi] = mat;
+                    rd.sharedMaterials = mats;
+                    rd.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                var bb = KitBounds(go);
+                if (bb.size.y > 0.01f)
+                {
+                    float kk = (6.5f + (float)rnd.NextDouble() * 4f) / bb.size.y;
+                    go.transform.localScale = new Vector3(kk, kk, kk);
+                    bb = KitBounds(go);
+                    go.transform.position += new Vector3(0f, -bb.min.y, 0f);
+                }
+                placed++;
+            }
+        Debug.Log("OSMBANKS trees=" + placed);
+    }
+
     static void StreetFill(Transform parent, Vector3 origin)
     {
         var mat = KitMaterial();

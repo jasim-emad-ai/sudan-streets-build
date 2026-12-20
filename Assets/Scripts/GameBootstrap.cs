@@ -141,6 +141,21 @@ public class GameBootstrap : MonoBehaviour
             for (; across < 1200f; across += 10f)
                 if (!OSMBuilder.IsWaterWorld(tw + dir * across)) break;
             Vector3 pos = tw + dir * (across + 14f);
+            // the far bank is often 600-700 m off, which makes the tower a speck. Prefer
+            // a riverside spot about 250 m along the same bank, where the water and the
+            // tower are both in frame at a size a person would actually see.
+            for (int sgn = -1; sgn <= 1 && across > 300f; sgn += 2)
+            {
+                Vector3 side = new Vector3(dir.z * sgn, 0f, -dir.x * sgn);
+                Vector3 cand = tw + side * 250f;
+                if (OSMBuilder.IsWaterWorld(cand)) continue;
+                bool waterNear = false;
+                for (float d = 10f; d < 90f && !waterNear; d += 10f)
+                    if (OSMBuilder.IsWaterWorld(cand + dir * d)) waterNear = true;
+                if (!waterNear) continue;
+                pos = cand;
+                break;
+            }
             spawnPos = new Vector3(pos.x, 0.3f, pos.z);
             Vector3 look = tw - spawnPos; look.y = 0f;
             spawnRot = Quaternion.LookRotation(look.normalized, Vector3.up);
