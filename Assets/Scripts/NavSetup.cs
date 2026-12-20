@@ -125,6 +125,18 @@ public class NavSetup : MonoBehaviour
         route.player = car.transform;
         route.target = navTarget;
         route.turnArrow = arrowGo.transform;
+        // a bright thin line riding on top of the ribbon: the ribbon shows the road to
+        // take, the thin line shows which way along it
+        var underGo = new GameObject("RouteEdge");
+        underGo.transform.SetParent(routeGo.transform, false);
+        var edge = underGo.AddComponent<LineRenderer>();
+        edge.sharedMaterial = Unlit(new Color(0.75f, 0.98f, 1f), false);
+        edge.useWorldSpace = true;
+        edge.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        edge.receiveShadows = false;
+        var under = underGo.AddComponent<RouteUnderlay>();
+        under.source = line;
+        under.line = edge;
 
         network.buildOnAwake = false;              // built below, once, in order
         roadRoot.SetActive(true);                  // Awake runs now, with every field set
@@ -326,7 +338,7 @@ public class NavSetup : MonoBehaviour
         var offArrow = Icon(canvasRect, "OffscreenArrow", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f), new Color(1f, 0.8f, 0.2f));
         offArrow.gameObject.SetActive(false);
 
-        var openBtn = MakeButton(canvasRect, "OpenMapButton", new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(180f, 76f), "الخريطة");
+        var openBtn = MakeButton(canvasRect, "OpenMapButton", new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(240f, 84f), "الخريطة");
 
         // ---- the full map panel ----
         var fullPanel = Panel(canvasRect, "FullMapPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 900f), true);

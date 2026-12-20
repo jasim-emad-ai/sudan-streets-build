@@ -42,8 +42,8 @@ public class RouteGuidance : MonoBehaviour
 
         routeLine.useWorldSpace = true;
         routeLine.positionCount = 0;
-        routeLine.startWidth = 1.8f;
-        routeLine.endWidth = 1.8f;
+        routeLine.startWidth = 0.7f;
+        routeLine.endWidth = 0.7f;
         routeLine.numCapVertices = 2;
         routeLine.numCornerVertices = 2;
 
