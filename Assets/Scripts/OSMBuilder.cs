@@ -150,7 +150,9 @@ public static class OSMBuilder
         // the paving covers the whole play area, the tower bank and both riversides, not
         // a circle around the city centre: bare earth inside the map was the first thing
         // Jasim rejected, and it must not come back around the landmark
-        var pave = CityBuilder.Box(g.transform, "OSMPaving", origin + new Vector3(0f, -0.30f, 0f),
+        // sits under the river surface (-0.30), so the water still reads as water where
+        // the paving passes beneath it
+        var pave = CityBuilder.Box(g.transform, "OSMPaving", origin + new Vector3(0f, -0.48f, 0f),
                                    new Vector3(2950f, 0.1f, 2950f), paveMat);
         pave.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
