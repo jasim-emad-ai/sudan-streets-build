@@ -66,6 +66,9 @@ public class NavSetup : MonoBehaviour
 
         pathfinder = roadRoot.AddComponent<RoadPathfinder>();
         pathfinder.network = network;
+        // keep the corners: a 3 m simplification flattens the turn at a junction into
+        // one straight run, and then the turn arrow has no corner to point at
+        pathfinder.simplificationTolerance = 0.6f;
 
         // ---- the map camera, rendering the road mesh into one shared texture ----
         mapTexture = new RenderTexture(256, 256, 0, RenderTextureFormat.ARGB32);
