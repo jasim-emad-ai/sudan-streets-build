@@ -128,6 +128,9 @@ public class NavSetup : MonoBehaviour
         route.player = car.transform;
         route.target = navTarget;
         route.turnArrow = arrowGo.transform;
+        // the car spawns about six metres from the junction node, and the stock eight
+        // metre "already passed" rule hid the arrow on the very corner it should mark
+        route.passedTurnDistance = 3f;
         // a bright thin line riding on top of the ribbon: the ribbon shows the road to
         // take, the thin line shows which way along it
         var underGo = new GameObject("RouteEdge");
