@@ -1562,7 +1562,9 @@ public static class OSMBuilder
         sm.mainTextureScale = new Vector2(40f, 40f);
         sm.SetFloat("_Glossiness", 0.05f);
         sm.renderQueue = 1994;
-        MeshObj(parent, "OSMShore", sv, st2, su, sm, ShadowCastingMode.Off);
+        // the shore strip is off for now: it was drawing across the river and reading as
+        // stripes. The water mesh itself is continuous; a proper shoreline comes later.
+        if (false) MeshObj(parent, "OSMShore", sv, st2, su, sm, ShadowCastingMode.Off);
 
         Debug.Log("OSMWATER runs=" + runs + " waterVerts=" + wv.Count + " bankVerts=" + bv.Count);
     }
