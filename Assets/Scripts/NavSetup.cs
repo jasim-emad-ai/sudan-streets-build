@@ -255,6 +255,9 @@ public class NavSetup : MonoBehaviour
         m.SetFloat("_Metallic", 0f);
         m.EnableKeyword("_EMISSION");
         m.SetColor("_EmissionColor", c * 0.6f);
+        m.SetInt("_Cull", 0);            // visible from both sides: the turn arrow is a
+                                         // cone seen from any angle, and a single-sided
+                                         // mesh disappears when the camera is behind it
         if (transparent)
         {
             m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
