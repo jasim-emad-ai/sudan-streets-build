@@ -165,6 +165,7 @@ public static class OSMBuilder
         BankTrees(g.transform, origin);
         Markings(g.transform, origin);
         Bridges(g.transform, origin);
+        Corniche(g.transform, origin);
         JunctionDressing(g.transform, origin);
         Landmarks(g.transform, origin);
         Market(g.transform, origin);
@@ -965,7 +966,7 @@ public static class OSMBuilder
                     float span = 0f;
                     for (int k = 0; k < p.Length; k++)
                         span = Mathf.Max(span, (p[(k + 1) % p.Length] - p[k]).magnitude);
-                    if (span > 25f && b.h < 60f)
+                    if (span > 20f || b.h > 40f)
                     {
                         bool shore = IsWaterLocal(mid.x, mid.y);
                         for (int k = 0; k < p.Length && !shore; k++)
@@ -1499,20 +1500,20 @@ public static class OSMBuilder
                         if (side == 0 || side == 1)
                         {
                             float xe = side == 0 ? x0 : x1;
-                            float xo = side == 0 ? x0 - 6f : x1 + 6f;
+                            float xo = side == 0 ? x0 - 2.5f : x1 + 2.5f;
                             sv.Add(new Vector3(xe, -1.77f, z0b));
                             sv.Add(new Vector3(xe, -1.77f, z1));
-                            sv.Add(new Vector3(xo, -0.27f, z1));
-                            sv.Add(new Vector3(xo, -0.27f, z0b));
+                            sv.Add(new Vector3(xo, -0.34f, z1));
+                            sv.Add(new Vector3(xo, -0.34f, z0b));
                         }
                         else
                         {
                             float ze = side == 2 ? z0b : z1;
-                            float zo = side == 2 ? z0b - 6f : z1 + 6f;
+                            float zo = side == 2 ? z0b - 2.5f : z1 + 2.5f;
                             sv.Add(new Vector3(x0, -1.77f, ze));
                             sv.Add(new Vector3(x1, -1.77f, ze));
-                            sv.Add(new Vector3(x1, -0.27f, zo));
-                            sv.Add(new Vector3(x0, -0.27f, zo));
+                            sv.Add(new Vector3(x1, -0.34f, zo));
+                            sv.Add(new Vector3(x0, -0.34f, zo));
                         }
                         su.Add(new Vector2(0f, 0f)); su.Add(new Vector2(1f, 0f));
                         su.Add(new Vector2(1f, 1f)); su.Add(new Vector2(0f, 1f));
@@ -1654,6 +1655,61 @@ public static class OSMBuilder
             }
         }
         Debug.Log("OSMBRIDGE spans=" + built);
+    }
+
+
+    // The corniche: a paved embankment road along the Nile with a low wall and a rail on
+    // the water side. No street in Khartoum runs into the river; the bank is a road you
+    // can drive along, and that is what the eye should see.
+    static void Corniche(Transform parent, Vector3 origin)
+    {
+        if (waterMask == null) return;
+        var v = new List<Vector3>(); var t = new List<int>(); var uv = new List<Vector2>();
+        int cells = 0;
+        for (int gz = 1; gz < waterN - 1; gz++)
+            for (int gx = 1; gx < waterN - 1; gx++)
+            {
+                if (waterMask[gz * waterN + gx] != 0) continue;
+                bool shore = waterMask[gz * waterN + gx - 1] != 0 || waterMask[gz * waterN + gx + 1] != 0
+                          || waterMask[(gz - 1) * waterN + gx] != 0 || waterMask[(gz + 1) * waterN + gx] != 0;
+                if (!shore) continue;
+                float x0 = gx * waterCell - waterHalf, z0 = gz * waterCell - waterHalf;
+                float x1 = x0 + waterCell, z1 = z0 + waterCell;
+                int i0 = v.Count;
+                v.Add(new Vector3(x0 + origin.x, 0.14f, z0 + origin.z));
+                v.Add(new Vector3(x1 + origin.x, 0.14f, z0 + origin.z));
+                v.Add(new Vector3(x1 + origin.x, 0.14f, z1 + origin.z));
+                v.Add(new Vector3(x0 + origin.x, 0.14f, z1 + origin.z));
+                uv.Add(new Vector2(0f, 0f)); uv.Add(new Vector2(2f, 0f));
+                uv.Add(new Vector2(2f, 2f)); uv.Add(new Vector2(0f, 2f));
+                t.Add(i0); t.Add(i0 + 2); t.Add(i0 + 1);
+                t.Add(i0); t.Add(i0 + 3); t.Add(i0 + 2);
+
+                // a wall and rail on every side that faces the water
+                Vector3 c = new Vector3((x0 + x1) * 0.5f + origin.x, 0.7f, (z0 + z1) * 0.5f + origin.z);
+                if (waterMask[gz * waterN + gx - 1] != 0)
+                    CityBuilder.Box(parent, "corniche-wall", c + new Vector3(-waterCell * 0.5f, 0f, 0f),
+                                    new Vector3(0.4f, 1.1f, waterCell), MatLib.Concrete);
+                if (waterMask[gz * waterN + gx + 1] != 0)
+                    CityBuilder.Box(parent, "corniche-wall", c + new Vector3(waterCell * 0.5f, 0f, 0f),
+                                    new Vector3(0.4f, 1.1f, waterCell), MatLib.Concrete);
+                if (waterMask[(gz - 1) * waterN + gx] != 0)
+                    CityBuilder.Box(parent, "corniche-wall", c + new Vector3(0f, 0f, -waterCell * 0.5f),
+                                    new Vector3(waterCell, 1.1f, 0.4f), MatLib.Concrete);
+                if (waterMask[(gz + 1) * waterN + gx] != 0)
+                    CityBuilder.Box(parent, "corniche-wall", c + new Vector3(0f, 0f, waterCell * 0.5f),
+                                    new Vector3(waterCell, 1.1f, 0.4f), MatLib.Concrete);
+                cells++;
+            }
+        var cm = new Material(MatLib.Asphalt);
+        var ctex = ProcTex.Asphalt(256, 9);
+        ctex.wrapMode = TextureWrapMode.Repeat;
+        cm.mainTexture = ctex;
+        cm.color = new Color(0.80f, 0.79f, 0.76f);
+        cm.SetFloat("_Glossiness", 0.08f);
+        cm.renderQueue = 1993;
+        MeshObj(parent, "OSMCorniche", v, t, uv, cm, ShadowCastingMode.Off);
+        Debug.Log("OSMCORNICHE cells=" + cells);
     }
 
     static void Markings(Transform parent, Vector3 origin)

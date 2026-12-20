@@ -210,6 +210,34 @@ public class GameBootstrap : MonoBehaviour
                       + " water at " + Mathf.RoundToInt(nearD) + " across " + Mathf.RoundToInt(across)
                       + " tower " + Mathf.RoundToInt(tw.x) + "," + Mathf.RoundToInt(tw.z));
         }
+        // ?spot=corniche: stand on the riverside road and look along it, with the Nile
+        // on one side and the tower ahead
+        if (Application.absoluteURL != null && Application.absoluteURL.Contains("spot=corniche"))
+        {
+            Vector3 tw = OSMBuilder.TowerWorld;
+            Vector3 best = tw; float bestScore = float.MaxValue;
+            for (int a = 0; a < 48; a++)
+            {
+                Vector3 d = new Vector3(Mathf.Cos(a * Mathf.PI / 24f), 0f, Mathf.Sin(a * Mathf.PI / 24f));
+                for (float r = 200f; r <= 320f; r += 10f)
+                {
+                    Vector3 cand = tw + d * r;
+                    if (OSMBuilder.IsWaterWorld(cand)) continue;
+                    bool shore = OSMBuilder.IsWaterWorld(cand + Vector3.right * 16f) || OSMBuilder.IsWaterWorld(cand - Vector3.right * 16f)
+                              || OSMBuilder.IsWaterWorld(cand + Vector3.forward * 16f) || OSMBuilder.IsWaterWorld(cand - Vector3.forward * 16f);
+                    if (!shore) continue;
+                    float sc = Mathf.Abs(r - 250f);
+                    if (sc < bestScore) { bestScore = sc; best = cand; }
+                }
+            }
+            Vector3 toT = tw - best; toT.y = 0f;
+            // face along the bank, not at the tower, so the road runs away down the frame
+            Vector3 along = Vector3.Cross(Vector3.up, toT.normalized);
+            spawnPos = new Vector3(best.x, 0.3f, best.z);
+            spawnRot = Quaternion.LookRotation(along, Vector3.up);
+            Debug.Log("SPAWN corniche at " + Mathf.RoundToInt(best.x) + "," + Mathf.RoundToInt(best.z)
+                      + " dist " + Mathf.RoundToInt((best - tw).magnitude));
+        }
         OSMBuilder.DebugAt(spawnPos);
         OSMBuilder.Diag = "roads " + OSMBuilder.DiagRoads + " bld " + OSMBuilder.DiagBuildings +
                           " kit " + OSMBuilder.DiagKitPlaced + "/" + OSMBuilder.DiagKitMerged +
