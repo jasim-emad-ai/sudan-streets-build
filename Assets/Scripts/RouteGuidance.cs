@@ -174,9 +174,17 @@ public class RouteGuidance : MonoBehaviour
         // because it only compares two route points with each other.
         if (player != null && routeCount >= 2)
         {
-            // routePoints[0] is the car itself, so the first real corner is routePoints[1]
+            // routePoints[0] is the car itself, so the first real corner is routePoints[1].
+            // When the car is standing on the junction node the first leg has no length at
+            // all, and the corner that matters is the next one: the direction the route
+            // leaves the junction in. The measured numbers were count=3, d1=0, a0=undefined.
             Vector3 firstLeg = routePoints[1] - routePoints[0];
             firstLeg.y = 0f;
+            if (firstLeg.sqrMagnitude < 4f && routeCount >= 3)
+            {
+                firstLeg = routePoints[2] - routePoints[1];
+                firstLeg.y = 0f;
+            }
             Vector3 heading = player.forward;
             heading.y = 0f;
             if (firstLeg.sqrMagnitude > 1f && heading.sqrMagnitude > 0.01f)
