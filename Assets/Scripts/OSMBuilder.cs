@@ -152,7 +152,7 @@ public static class OSMBuilder
         // Jasim rejected, and it must not come back around the landmark
         // sits under the river surface (-0.30), so the water still reads as water where
         // the paving passes beneath it
-        var pave = CityBuilder.Box(g.transform, "OSMPaving", origin + new Vector3(0f, -0.48f, 0f),
+        var pave = CityBuilder.Box(g.transform, "OSMPaving", origin + new Vector3(0f, -0.32f, 0f),
                                    new Vector3(2950f, 0.1f, 2950f), paveMat);
         pave.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
@@ -1423,6 +1423,7 @@ public static class OSMBuilder
         waterCell = cell; waterHalf = half; waterN = n;
         var wv = new List<Vector3>(); var wt = new List<int>(); var wu = new List<Vector2>();
         var bv = new List<Vector3>(); var bt = new List<int>(); var bu = new List<Vector2>();
+        var sv = new List<Vector3>(); var st2 = new List<int>(); var su = new List<Vector2>();
         int runs = 0;
         var lines = ta.text.Split('\n');
         for (int li = 0; li < lines.Length; li++)
@@ -1447,10 +1448,10 @@ public static class OSMBuilder
 
                 // the water itself, one quad per run of cells in the row
                 int i0 = wv.Count;
-                wv.Add(new Vector3(x0, -0.30f, z0));
-                wv.Add(new Vector3(x1, -0.30f, z0));
-                wv.Add(new Vector3(x1, -0.30f, z0 + cell));
-                wv.Add(new Vector3(x0, -0.30f, z0 + cell));
+                wv.Add(new Vector3(x0, -0.20f, z0));
+                wv.Add(new Vector3(x1, -0.20f, z0));
+                wv.Add(new Vector3(x1, -0.20f, z0 + cell));
+                wv.Add(new Vector3(x0, -0.20f, z0 + cell));
                 // world-space UVs, so the ripple texture runs on across every quad and
                 // the water has no visible tile seams
                 float uA = x0 * 0.055f, uB = x1 * 0.055f, vA = z0 * 0.055f, vB = (z0 + cell) * 0.055f;
@@ -1465,14 +1466,29 @@ public static class OSMBuilder
                 {
                     float za = side == 0 ? z0 - 7f : z0 + cell;
                     int j0 = bv.Count;
-                    bv.Add(new Vector3(x0, -0.34f, za));
-                    bv.Add(new Vector3(x1, -0.34f, za));
-                    bv.Add(new Vector3(x1, -0.34f, za + 7f));
-                    bv.Add(new Vector3(x0, -0.34f, za + 7f));
+                    bv.Add(new Vector3(x0, -0.24f, za));
+                    bv.Add(new Vector3(x1, -0.24f, za));
+                    bv.Add(new Vector3(x1, -0.24f, za + 7f));
+                    bv.Add(new Vector3(x0, -0.24f, za + 7f));
                     bu.Add(new Vector2(0f, 0f)); bu.Add(new Vector2(len * 0.25f, 0f));
                     bu.Add(new Vector2(len * 0.25f, 0.25f)); bu.Add(new Vector2(0f, 0.25f));
                     bt.Add(j0); bt.Add(j0 + 2); bt.Add(j0 + 1);
                     bt.Add(j0); bt.Add(j0 + 3); bt.Add(j0 + 2);
+                }
+                // a thin sand and gravel strip where the water meets the land, so the
+                // river has an edge instead of a cut line against the paving
+                for (int side = 0; side < 2; side++)
+                {
+                    float za = side == 0 ? z0 - 2.2f : z0 + cell;
+                    int q0 = sv.Count;
+                    sv.Add(new Vector3(x0, -0.18f, za));
+                    sv.Add(new Vector3(x1, -0.18f, za));
+                    sv.Add(new Vector3(x1, -0.18f, za + 2.2f));
+                    sv.Add(new Vector3(x0, -0.18f, za + 2.2f));
+                    su.Add(new Vector2(0f, 0f)); su.Add(new Vector2(len * 0.2f, 0f));
+                    su.Add(new Vector2(len * 0.2f, 0.2f)); su.Add(new Vector2(0f, 0.2f));
+                    st2.Add(q0); st2.Add(q0 + 2); st2.Add(q0 + 1);
+                    st2.Add(q0); st2.Add(q0 + 3); st2.Add(q0 + 2);
                 }
                 runs++;
             }
@@ -1496,6 +1512,16 @@ public static class OSMBuilder
         gm.color = new Color(0.30f, 0.42f, 0.24f);
         gm.renderQueue = 1996;
         MeshObj(parent, "OSMBanks", bv, bt, bu, gm, ShadowCastingMode.Off);
+
+        var sm = new Material(MatLib.Greenery);
+        sm.color = new Color(0.62f, 0.56f, 0.42f);
+        var stex = ProcTex.Noise(128, new Color(0.55f, 0.49f, 0.36f), new Color(0.72f, 0.67f, 0.52f), 8f, 21, 1.2f);
+        stex.wrapMode = TextureWrapMode.Repeat;
+        sm.mainTexture = stex;
+        sm.mainTextureScale = new Vector2(40f, 40f);
+        sm.SetFloat("_Glossiness", 0.05f);
+        sm.renderQueue = 1994;
+        MeshObj(parent, "OSMShore", sv, st2, su, sm, ShadowCastingMode.Off);
 
         Debug.Log("OSMWATER runs=" + runs + " waterVerts=" + wv.Count + " bankVerts=" + bv.Count);
     }
@@ -1897,7 +1923,22 @@ public static class OSMBuilder
     static void BankTrees(Transform parent, Vector3 origin)
     {
         if (waterMask == null) return;
-        var mat = KitMaterial();
+        // three greens, not one: the riverside in Khartoum is dark acacia, olive scrub
+        // and lighter neem, and it grows in clumps rather than an even row
+        var greens = new Material[3];
+        var cols = new Color[] {
+            new Color(0.20f, 0.30f, 0.16f),
+            new Color(0.28f, 0.34f, 0.18f),
+            new Color(0.34f, 0.44f, 0.24f)
+        };
+        for (int i = 0; i < 3; i++)
+        {
+            var m = new Material(MatLib.Greenery);
+            m.color = cols[i];
+            m.SetFloat("_Glossiness", 0.02f);
+            m.SetFloat("_Metallic", 0f);
+            greens[i] = m;
+        }
         string[] trees = { "City/tree-large", "City/tree-small" };
         int placed = 0;
         int budget = 600;
@@ -1912,9 +1953,8 @@ public static class OSMBuilder
                 float lx = gx * waterCell - waterHalf + waterCell * 0.5f;
                 float lz = gz * waterCell - waterHalf + waterCell * 0.5f;
                 if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 2000f * 2000f) continue;
-                if (rnd.Next(0, 100) > 78) continue;
-                // every fourth shore slot is a house rather than a tree, so the bank has
-                // buildings down to the water the way the real riverside does
+                if (rnd.Next(0, 100) > 70) continue;
+                // every fourth clump is a house rather than trees
                 if (placed % 4 == 3)
                 {
                     float bh = 7f + (float)rnd.NextDouble() * 9f;
@@ -1926,29 +1966,34 @@ public static class OSMBuilder
                     placed++;
                     continue;
                 }
-                var model = KitModel(trees[placed % trees.Length]);
-                if (model == null) continue;
-                Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 9f, 0f,
-                                        lz + origin.z + (float)(rnd.NextDouble() - 0.5) * 9f);
-                if (IsWaterWorld(w)) continue;
-                var go = Object.Instantiate(model, w, Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f), parent);
-                go.name = "bank-tree-" + placed;
-                foreach (var rd in go.GetComponentsInChildren<Renderer>())
+                int clump = 2 + rnd.Next(0, 3);
+                for (int c = 0; c < clump && placed < budget; c++)
                 {
-                    var mats = rd.sharedMaterials;
-                    for (int mi = 0; mi < mats.Length; mi++) mats[mi] = mat;
-                    rd.sharedMaterials = mats;
-                    rd.shadowCastingMode = ShadowCastingMode.Off;
+                    var model = KitModel(trees[placed % trees.Length]);
+                    if (model == null) break;
+                    Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 16f, 0f,
+                                            lz + origin.z + (float)(rnd.NextDouble() - 0.5) * 16f);
+                    if (IsWaterWorld(w)) continue;
+                    var go = Object.Instantiate(model, w, Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f), parent);
+                    go.name = "bank-tree-" + placed;
+                    var gm2 = greens[rnd.Next(0, 3)];
+                    foreach (var rd in go.GetComponentsInChildren<Renderer>())
+                    {
+                        var mats = rd.sharedMaterials;
+                        for (int mi = 0; mi < mats.Length; mi++) mats[mi] = gm2;
+                        rd.sharedMaterials = mats;
+                        rd.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+                    var bb = KitBounds(go);
+                    if (bb.size.y > 0.01f)
+                    {
+                        float kk = (5f + (float)rnd.NextDouble() * 8f) / bb.size.y;
+                        go.transform.localScale = new Vector3(kk, kk * (0.85f + (float)rnd.NextDouble() * 0.4f), kk);
+                        bb = KitBounds(go);
+                        go.transform.position += new Vector3(0f, -bb.min.y, 0f);
+                    }
+                    placed++;
                 }
-                var bb = KitBounds(go);
-                if (bb.size.y > 0.01f)
-                {
-                    float kk = (6.5f + (float)rnd.NextDouble() * 4f) / bb.size.y;
-                    go.transform.localScale = new Vector3(kk, kk, kk);
-                    bb = KitBounds(go);
-                    go.transform.position += new Vector3(0f, -bb.min.y, 0f);
-                }
-                placed++;
             }
         Debug.Log("OSMBANKS trees=" + placed);
     }
