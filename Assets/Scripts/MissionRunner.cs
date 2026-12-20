@@ -63,7 +63,19 @@ public class MissionRunner : MonoBehaviour
         first.pickBeacon = MakeBeacon("Pick", beaconRoot);
         first.dropBeacon = MakeBeacon("Drop", beaconRoot);
         missions.Add(first);
-        Respawn(first, false, Parcel, 0f);
+        // A test switch, off in the game: with ?turn=1 in the page address the first job
+        // is put on a street at right angles to the car, so the route has to turn and
+        // the turn arrow can be checked before a real junction.
+        if (Application.absoluteURL != null && Application.absoluteURL.Contains("turn=1"))
+        {
+            float bearing = Mathf.Atan2(car.transform.forward.x, car.transform.forward.z) * Mathf.Rad2Deg + 90f;
+            Respawn(first, false, Parcel, bearing);
+            Debug.Log("MISSION test turn job bearing=" + Mathf.RoundToInt(bearing));
+        }
+        else
+        {
+            Respawn(first, false, Parcel, 0f);
+        }
     }
 
     static Material Beacon(Color c)
