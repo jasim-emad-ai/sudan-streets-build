@@ -1575,10 +1575,18 @@ public static class OSMBuilder
             for (int k = 0; k < p.Length - 1; k++)
             {
                 Vector2 a = p[k], b = p[k + 1];
-                bool wa = IsWaterLocal(a.x, a.y), wb = IsWaterLocal(b.x, b.y);
-                if (!wa && !wb) continue;
                 float len = (b - a).magnitude;
                 if (len < 2f) continue;
+                // sample along the segment: a bridge deck's ends sit on the banks, so
+                // testing only the vertices misses every crossing
+                bool wa = false;
+                int steps = Mathf.Max(2, Mathf.CeilToInt(len / 8f));
+                for (int q = 0; q <= steps && !wa; q++)
+                {
+                    Vector2 pt = Vector2.Lerp(a, b, q / (float)steps);
+                    if (IsWaterLocal(pt.x, pt.y)) wa = true;
+                }
+                if (!wa) continue;
                 Vector2 mid = (a + b) * 0.5f;
                 Vector2 d = (b - a) / len;
                 float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
