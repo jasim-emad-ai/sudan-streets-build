@@ -330,12 +330,10 @@ public class NavSetup : MonoBehaviour
         var miniPanel = Panel(canvasRect, "MinimapPanel", new Vector2(0f, 0f), new Vector2(28f, 470f), new Vector2(300f, 300f));
         var maskImg = miniPanel.gameObject.AddComponent<Image>();
         maskImg.sprite = disc;
-        // the mask graphic used to be a black disc drawn over the scene; with the map
-        // texture inside it, that disc showed as a dark patch at the edge of the frame
-        maskImg.color = new Color(0f, 0f, 0f, 0f);
+        maskImg.color = new Color(0f, 0f, 0f, 0.75f);
         maskImg.raycastTarget = false;                 // let the steering presses through
         var mask = miniPanel.gameObject.AddComponent<Mask>();
-        mask.showMaskGraphic = false;
+        mask.showMaskGraphic = true;
 
         var mapImgGo = new GameObject("MapImage").AddComponent<RawImage>();
         mapImgGo.transform.SetParent(miniPanel, false);
