@@ -1576,8 +1576,8 @@ public static class OSMBuilder
         MeshObj(parent, "OSMBanks", bv, bt, bu, gm, ShadowCastingMode.Off);
 
         var sm = new Material(MatLib.Greenery);
-        sm.color = new Color(0.62f, 0.56f, 0.42f);
-        var stex = ProcTex.Noise(128, new Color(0.55f, 0.49f, 0.36f), new Color(0.72f, 0.67f, 0.52f), 8f, 21, 1.2f);
+        sm.color = new Color(0.78f, 0.72f, 0.56f);
+        var stex = ProcTex.Noise(128, new Color(0.70f, 0.64f, 0.50f), new Color(0.86f, 0.81f, 0.66f), 8f, 21, 1.2f);
         stex.wrapMode = TextureWrapMode.Repeat;
         sm.mainTexture = stex;
         sm.mainTextureScale = new Vector2(40f, 40f);
@@ -1593,8 +1593,8 @@ public static class OSMBuilder
             int boats = 0;
             for (int i = 0; i < 400 && boats < 5; i++)
             {
-                Vector3 c = TowerWorld + new Vector3((float)(rnd.NextDouble() - 0.5) * 260f, 0f,
-                                                     (float)(rnd.NextDouble() - 0.5) * 260f);
+                Vector3 c = TowerWorld + new Vector3((float)(rnd.NextDouble() - 0.5) * 110f, 0f,
+                                                     (float)(rnd.NextDouble() - 0.5) * 110f);
                 if (!IsWaterWorld(c)) continue;
                 var rot = Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f);
                 CityBuilder.Box(parent, "boat-hull", c + Vector3.up * (-1.77f + 0.35f),
