@@ -2141,13 +2141,20 @@ public static class OSMBuilder
                 if ((new Vector2(lx, lz) - kitCentre).sqrMagnitude > 2000f * 2000f) continue;
                 if (rnd.Next(0, 100) > 70) continue;
                 // every fourth clump is a house rather than trees
-                if (placed % 4 == 3)
+                if (placed % 2 == 1)
                 {
+                    // the houses line the inland side of the corniche, not the water
+                    // itself, so the road has a city behind it
+                    float ox = 0f, oz = 0f;
+                    if (waterMask[gz * waterN + gx - 1] != 0) ox = 34f;
+                    else if (waterMask[gz * waterN + gx + 1] != 0) ox = -34f;
+                    else if (waterMask[(gz - 1) * waterN + gx] != 0) oz = 34f;
+                    else if (waterMask[(gz + 1) * waterN + gx] != 0) oz = -34f;
                     float bh = 7f + (float)rnd.NextDouble() * 9f;
                     float bw = 7f + (float)rnd.NextDouble() * 6f;
                     var bq = Quaternion.Euler(0f, (float)rnd.NextDouble() * 90f, 0f);
                     CityBuilder.Box(parent, "bank-house-" + placed,
-                                    new Vector3(lx + origin.x, bh * 0.5f, lz + origin.z),
+                                    new Vector3(lx + origin.x + ox, bh * 0.5f, lz + origin.z + oz),
                                     new Vector3(bw, bh, bw * 0.8f), MatLib.Wall(placed % 4), bq);
                     placed++;
                     continue;
