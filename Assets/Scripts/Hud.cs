@@ -189,14 +189,18 @@ public class Hud : MonoBehaviour
             var ban = new GUIStyle(basis);
             ban.fontSize = Mathf.RoundToInt(Screen.height * 0.034f);
             ban.alignment = TextAnchor.MiddleCenter;
+            // the hint sits on a plate the size of its own text: a full width bar at
+            // 0.55 black read as a dark band lying across the river
+            string hint = ArabicText.Shape("\u0627\u062A\u0628\u0639 \u0627\u0644\u0633\u0647\u0645 \u0625\u0644\u0649 \u0627\u0644\u0647\u062F\u0641");
             if (white != null)
             {
-                GUI.color = new Color(0f, 0f, 0f, 0.55f);
-                GUI.DrawTexture(new Rect(Screen.width * 0.08f, Screen.height * 0.50f, Screen.width * 0.84f, 56f), white);
+                float tw = Mathf.Max(Screen.width * 0.16f, ban.CalcSize(new GUIContent(hint)).x + Screen.height * 0.05f);
+                tw = Mathf.Min(tw, Screen.width * 0.72f);
+                GUI.color = new Color(0f, 0f, 0f, 0.30f);
+                GUI.DrawTexture(new Rect((Screen.width - tw) * 0.5f, Screen.height * 0.50f, tw, 56f), white);
                 GUI.color = Color.white;
             }
-            GUI.Label(new Rect(0f, Screen.height * 0.50f, Screen.width, 56f),
-                ArabicText.Shape("\u0627\u062A\u0628\u0639 \u0627\u0644\u0633\u0647\u0645 \u0625\u0644\u0649 \u0627\u0644\u0647\u062F\u0641"), ban);
+            GUI.Label(new Rect(0f, Screen.height * 0.50f, Screen.width, 56f), hint, ban);
         }
 
         if (Time.time < lineUntil)

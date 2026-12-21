@@ -1665,14 +1665,17 @@ public static class OSMBuilder
     {
         if (waterMask == null) return;
         var v = new List<Vector3>(); var t = new List<int>(); var uv = new List<Vector2>();
+        var fv = new List<Vector3>(); var ft = new List<int>(); var fu = new List<Vector2>();
         int cells = 0;
         for (int gz = 1; gz < waterN - 1; gz++)
             for (int gx = 1; gx < waterN - 1; gx++)
             {
                 if (waterMask[gz * waterN + gx] != 0) continue;
-                bool shore = waterMask[gz * waterN + gx - 1] != 0 || waterMask[gz * waterN + gx + 1] != 0
-                          || waterMask[(gz - 1) * waterN + gx] != 0 || waterMask[(gz + 1) * waterN + gx] != 0;
-                if (!shore) continue;
+                bool wW = waterMask[gz * waterN + gx - 1] != 0;      // water to the west
+                bool wE = waterMask[gz * waterN + gx + 1] != 0;
+                bool wN = waterMask[(gz - 1) * waterN + gx] != 0;
+                bool wS = waterMask[(gz + 1) * waterN + gx] != 0;
+                if (!(wW || wE || wN || wS)) continue;
                 float x0 = gx * waterCell - waterHalf, z0 = gz * waterCell - waterHalf;
                 float x1 = x0 + waterCell, z1 = z0 + waterCell;
                 int i0 = v.Count;
@@ -1685,18 +1688,70 @@ public static class OSMBuilder
                 t.Add(i0); t.Add(i0 + 2); t.Add(i0 + 1);
                 t.Add(i0); t.Add(i0 + 3); t.Add(i0 + 2);
 
+                // a kerbed footway along the inland edge, so the carriageway has a
+                // pavement between the car and the buildings behind it
+                const float pw = 3.5f, py = 0.22f;
+                if (!wW)
+                {
+                    int q = fv.Count;
+                    fv.Add(new Vector3(x1 - pw + origin.x, py, z0 + origin.z));
+                    fv.Add(new Vector3(x1 + origin.x, py, z0 + origin.z));
+                    fv.Add(new Vector3(x1 + origin.x, py, z1 + origin.z));
+                    fv.Add(new Vector3(x1 - pw + origin.x, py, z1 + origin.z));
+                    fu.Add(new Vector2(0f, 0f)); fu.Add(new Vector2(1f, 0f));
+                    fu.Add(new Vector2(1f, 1f)); fu.Add(new Vector2(0f, 1f));
+                    ft.Add(q); ft.Add(q + 2); ft.Add(q + 1);
+                    ft.Add(q); ft.Add(q + 3); ft.Add(q + 2);
+                }
+                if (!wE)
+                {
+                    int q = fv.Count;
+                    fv.Add(new Vector3(x0 + origin.x, py, z0 + origin.z));
+                    fv.Add(new Vector3(x0 + pw + origin.x, py, z0 + origin.z));
+                    fv.Add(new Vector3(x0 + pw + origin.x, py, z1 + origin.z));
+                    fv.Add(new Vector3(x0 + origin.x, py, z1 + origin.z));
+                    fu.Add(new Vector2(0f, 0f)); fu.Add(new Vector2(1f, 0f));
+                    fu.Add(new Vector2(1f, 1f)); fu.Add(new Vector2(0f, 1f));
+                    ft.Add(q); ft.Add(q + 2); ft.Add(q + 1);
+                    ft.Add(q); ft.Add(q + 3); ft.Add(q + 2);
+                }
+                if (!wN)
+                {
+                    int q = fv.Count;
+                    fv.Add(new Vector3(x0 + origin.x, py, z1 - pw + origin.z));
+                    fv.Add(new Vector3(x1 + origin.x, py, z1 - pw + origin.z));
+                    fv.Add(new Vector3(x1 + origin.x, py, z1 + origin.z));
+                    fv.Add(new Vector3(x0 + origin.x, py, z1 + origin.z));
+                    fu.Add(new Vector2(0f, 0f)); fu.Add(new Vector2(1f, 0f));
+                    fu.Add(new Vector2(1f, 1f)); fu.Add(new Vector2(0f, 1f));
+                    ft.Add(q); ft.Add(q + 2); ft.Add(q + 1);
+                    ft.Add(q); ft.Add(q + 3); ft.Add(q + 2);
+                }
+                if (!wS)
+                {
+                    int q = fv.Count;
+                    fv.Add(new Vector3(x0 + origin.x, py, z0 + origin.z));
+                    fv.Add(new Vector3(x1 + origin.x, py, z0 + origin.z));
+                    fv.Add(new Vector3(x1 + origin.x, py, z0 + pw + origin.z));
+                    fv.Add(new Vector3(x0 + origin.x, py, z0 + pw + origin.z));
+                    fu.Add(new Vector2(0f, 0f)); fu.Add(new Vector2(1f, 0f));
+                    fu.Add(new Vector2(1f, 1f)); fu.Add(new Vector2(0f, 1f));
+                    ft.Add(q); ft.Add(q + 2); ft.Add(q + 1);
+                    ft.Add(q); ft.Add(q + 3); ft.Add(q + 2);
+                }
+
                 // a wall and rail on every side that faces the water
                 Vector3 c = new Vector3((x0 + x1) * 0.5f + origin.x, 0.7f, (z0 + z1) * 0.5f + origin.z);
-                if (waterMask[gz * waterN + gx - 1] != 0)
+                if (wW)
                     CityBuilder.Box(parent, "corniche-wall", c + new Vector3(-waterCell * 0.5f, 0f, 0f),
                                     new Vector3(0.4f, 1.1f, waterCell), MatLib.Concrete);
-                if (waterMask[gz * waterN + gx + 1] != 0)
+                if (wE)
                     CityBuilder.Box(parent, "corniche-wall", c + new Vector3(waterCell * 0.5f, 0f, 0f),
                                     new Vector3(0.4f, 1.1f, waterCell), MatLib.Concrete);
-                if (waterMask[(gz - 1) * waterN + gx] != 0)
+                if (wN)
                     CityBuilder.Box(parent, "corniche-wall", c + new Vector3(0f, 0f, -waterCell * 0.5f),
                                     new Vector3(waterCell, 1.1f, 0.4f), MatLib.Concrete);
-                if (waterMask[(gz + 1) * waterN + gx] != 0)
+                if (wS)
                     CityBuilder.Box(parent, "corniche-wall", c + new Vector3(0f, 0f, waterCell * 0.5f),
                                     new Vector3(waterCell, 1.1f, 0.4f), MatLib.Concrete);
                 cells++;
@@ -1705,10 +1760,18 @@ public static class OSMBuilder
         var ctex = ProcTex.Asphalt(256, 9);
         ctex.wrapMode = TextureWrapMode.Repeat;
         cm.mainTexture = ctex;
-        cm.color = new Color(0.80f, 0.79f, 0.76f);
+        // Khartoum asphalt is a faded grey; the old 0.80 read as beach sand
+        cm.color = new Color(0.60f, 0.59f, 0.56f);
         cm.SetFloat("_Glossiness", 0.08f);
         cm.renderQueue = 1993;
         MeshObj(parent, "OSMCorniche", v, t, uv, cm, ShadowCastingMode.Off);
+
+        var fm = new Material(MatLib.Asphalt);
+        fm.mainTexture = ctex;
+        fm.color = new Color(0.76f, 0.75f, 0.71f);
+        fm.SetFloat("_Glossiness", 0.05f);
+        fm.renderQueue = 1993;
+        MeshObj(parent, "OSMCornichePavement", fv, ft, fu, fm, ShadowCastingMode.Off);
         Debug.Log("OSMCORNICHE cells=" + cells);
     }
 
@@ -2159,13 +2222,20 @@ public static class OSMBuilder
                     placed++;
                     continue;
                 }
+                // trees stand behind the corniche, not in it: a clump in the road cell
+                // put a tree in the middle of the carriageway
+                float tox = 0f, toz = 0f;
+                if (waterMask[gz * waterN + gx - 1] != 0) tox = 14f;
+                else if (waterMask[gz * waterN + gx + 1] != 0) tox = -14f;
+                else if (waterMask[(gz - 1) * waterN + gx] != 0) toz = 14f;
+                else if (waterMask[(gz + 1) * waterN + gx] != 0) toz = -14f;
                 int clump = 2 + rnd.Next(0, 2);
                 for (int c = 0; c < clump && placed < budget; c++)
                 {
                     var model = KitModel(trees[placed % trees.Length]);
                     if (model == null) break;
-                    Vector3 w = new Vector3(lx + origin.x + (float)(rnd.NextDouble() - 0.5) * 10f, 0f,
-                                            lz + origin.z + (float)(rnd.NextDouble() - 0.5) * 10f);
+                    Vector3 w = new Vector3(lx + origin.x + tox + (float)(rnd.NextDouble() - 0.5) * 8f, 0f,
+                                            lz + origin.z + toz + (float)(rnd.NextDouble() - 0.5) * 8f);
                     if (IsWaterWorld(w)) continue;
                     var go = Object.Instantiate(model, w, Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f), parent);
                     go.name = "bank-tree-" + placed;
@@ -2183,6 +2253,13 @@ public static class OSMBuilder
                         float kk = (4f + (float)rnd.NextDouble() * 3.5f) / bb.size.y;
                         go.transform.localScale = new Vector3(kk, kk * (0.85f + (float)rnd.NextDouble() * 0.4f), kk);
                         bb = KitBounds(go);
+                        // a model whose bounds came back wrong scaled to a tower of
+                        // green that swallowed the street; cap the height at 9.5 m
+                        if (bb.size.y > 9.5f && bb.size.y > 0.01f)
+                        {
+                            go.transform.localScale *= 9.5f / bb.size.y;
+                            bb = KitBounds(go);
+                        }
                         go.transform.position += new Vector3(0f, -bb.min.y, 0f);
                     }
                     placed++;
